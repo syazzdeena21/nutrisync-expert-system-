@@ -574,7 +574,7 @@ def _build_meal_cautions(
     if missing:
         labels = {"sodium_mg":"sodium", "potassium_mg":"potassium",
                   "fibre_g":"fibre", "saturated_fat_g":"saturated fat"}
-        cautions.append("No recorded value for " + ", ".join(labels[k] for k in missing) + "-please verify ingredients & monitor portions.")
+        cautions.append("No recorded value for " + ", ".join(labels[k] for k in missing) + "-please double-check with a healthcare professional.")
     return cautions
 
 
