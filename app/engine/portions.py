@@ -50,22 +50,21 @@ def portion_factor(foods, constraints, fixed=()):
         quantity = total(foods, key)
         if quantity > 0:
             maximum = min(maximum, remaining / quantity)
-    for food in foods:
-        missing = food.get("missing_nutrients", ())
-        if "Hypertension" in conditions:
-            if food.get("nutrients_unverified") or "sodium_mg" in missing or food.get("sodium_mg") is None:
-                return None
-            share = constraints["meal_shares"][food["meal_slot"].lower()]
-            limit = constraints["daily_sodium_limit_mg"] * share
-            sodium = amount(food, "sodium_mg")
-            if sodium > 0:
-                maximum = min(maximum, (limit - .001) / sodium)
-        if "Heart Disease" in conditions:
-            if food.get("nutrients_unverified") or "saturated_fat_g" in missing or food.get("saturated_fat_g") is None:
-                return None
-            saturated = amount(food, "saturated_fat_g")
-            if saturated > 0:
-                maximum = min(maximum, 5.0 / saturated)
+        for food in foods:
+            missing = food.get("missing_nutrients", ())
+            is_unverified = bool(food.get("nutrients_unverified"))
+            if "Hypertension" in conditions:
+                if not is_unverified and "sodium_mg" not in missing and food.get("sodium_mg") is not None:
+                    share = constraints["meal_shares"][food["meal_slot"].lower()]
+                    limit = constraints["daily_sodium_limit_mg"] * share
+                    sodium = amount(food, "sodium_mg")
+                    if sodium > 0:
+                        maximum = min(maximum, (limit - .001) / sodium)
+            if "Heart Disease" in conditions:
+                if not is_unverified and "saturated_fat_g" not in missing and food.get("saturated_fat_g") is not None:
+                    saturated = amount(food, "saturated_fat_g")
+                    if saturated > 0:
+                        maximum = min(maximum, 5.0 / saturated)
 
     cap = floor(maximum * 1000 + 1e-8)
     start = ceil(minimum * 1000)
