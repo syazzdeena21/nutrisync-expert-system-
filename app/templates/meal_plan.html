@@ -262,6 +262,31 @@
         <a href="{{ calendar_href }}" class="btn btn-secondary btn-sm">View History &rarr;</a>
         <a href="{{ url_for('main.rules') }}" class="btn btn-primary btn-sm energy-split-btn">How This Was Built &rarr;</a>
     </div>
+        {% if cal_target > 0 %}
+    {% set policy = result.active_constraints.get("calorie_policy") %}
+    {% set gap = (planned_cal|round|int) - (cal_target|round|int) %}
+    {% set balance = (planned_cal - result.daily_calories)|round|int if result.daily_calories else 0 %}
+    <div class="tabular-nums" style="flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding-top:12px;margin-top:2px;border-top:1px solid rgba(15,23,42,0.07);font-size:0.82rem;color:var(--text-subtle);">
+        {% if policy %}
+        <span id="range-status" role="status" class="energy-split-date-tag">{{ planned_totals.range_status }}</span>
+        <span>
+            Daily range <strong style="color:var(--text);">{{ policy.percentages[0] }}–{{ policy.percentages[1] }}%</strong>
+            &middot; <span class="font-mono">{{ policy.lower|round(0)|int }}–{{ policy.upper|round(0)|int }} kcal</span>
+        </span>
+        <span class="energy-split-divider" aria-hidden="true"></span>
+        {% endif %}
+        <span id="meal-target-gap" role="status" style="color:var(--text-muted);">
+            {% if gap > 0 %}Planned meals are {{ gap }} kcal above target.{% elif gap < 0 %}Planned meals are {{ -gap }} kcal below target.{% else %}On target.{% endif %}
+        </span>
+        {% if result.daily_calories %}
+        <span class="energy-split-divider" aria-hidden="true"></span>
+        <span>
+            Maintenance <strong class="font-mono" style="color:var(--text);">{{ "%.0f"|format(result.daily_calories) }} kcal</strong>
+            &middot; <span id="maintenance-gap">{% if balance > 0 %}+{{ balance }} kcal above{% elif balance < 0 %}{{ -balance }} kcal below{% else %}At maintenance{% endif %}</span>
+        </span>
+        {% endif %}
+    </div>
+    {% endif %}
 </section>
 
 {% if result.warnings is defined and result.warnings %}
@@ -277,31 +302,6 @@
 {% endfor %}
 {% endif %}
 
-{% if cal_target > 0 %}
-{% set policy = result.active_constraints.get("calorie_policy") %}
-{% set gap = (planned_cal|round|int) - (cal_target|round|int) %}
-{% set balance = (planned_cal - result.daily_calories)|round|int if result.daily_calories else 0 %}
-<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 18px;margin-top:0;margin-bottom:14px;padding:12px 18px;font-size:.86rem;">
-  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;">
-    {% if policy %}
-    <span id="range-status" role="status" class="energy-split-date-tag">{{ planned_totals.range_status }}</span>
-    <span style="color:var(--text-subtle);">
-      Daily range <strong style="color:var(--text-main);">{{ policy.percentages[0] }}–{{ policy.percentages[1] }}%</strong>
-      &middot; {{ policy.lower|round(0)|int }}–{{ policy.upper|round(0)|int }} kcal
-    </span>
-    {% endif %}
-    <span id="meal-target-gap" role="status" style="color:var(--text-muted);">
-      {% if gap > 0 %}Planned meals are {{ gap }} kcal above target.{% elif gap < 0 %}Planned meals are {{ -gap }} kcal below target.{% else %}On target.{% endif %}
-    </span>
-  </div>
-  {% if result.daily_calories %}
-  <div style="color:var(--text-subtle);white-space:nowrap;">
-    Maintenance <strong style="color:var(--text-main);">{{ "%.0f"|format(result.daily_calories) }} kcal</strong>
-    &middot; <span id="maintenance-gap">{% if balance > 0 %}+{{ balance }} kcal above{% elif balance < 0 %}{{ -balance }} kcal below{% else %}At maintenance{% endif %}</span>
-  </div>
-  {% endif %}
-</div>
-{% endif %}
 
 <!-- 4 Daily Macronutrient Cards -->
 {% if targets %}
