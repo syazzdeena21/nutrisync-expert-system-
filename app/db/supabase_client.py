@@ -483,21 +483,10 @@ def _is_meal_compatible(
         ):
             return False
 
-    # Do not use an unverified zero to satisfy a nutrient restriction.
-    if meal.get("nutrients_unverified") and chronic_diseases.intersection(
-        {"Hypertension", "Heart Disease", "Diabetes"}
-    ):
-        return False
-
+     # Allow unverified dishes as a fallback with a caution banner;
+    # still enforce nutrient limits whenever verified values exist.
     missing = meal.get("missing_nutrients", ())
-    if "Hypertension" in chronic_diseases and (
-        "sodium_mg" in missing or meal.get("sodium_mg") is None
-    ):
-        return False
-    if "Heart Disease" in chronic_diseases and (
-        "saturated_fat_g" in missing or meal.get("saturated_fat_g") is None
-    ):
-        return False
+    is_unverified = bool(meal.get("nutrients_unverified"))
 
     # Layer 7: Chronic Disease restrictions (Rules 39–43)
     share = constraints.get("meal_shares", MEAL_CALORIE_SHARES)[meal_slot]
@@ -505,25 +494,33 @@ def _is_meal_compatible(
     if "Hypertension" in chronic_diseases:
         if meal.get("has_processed_or_fried", False):
             return False
-        daily_sodium_limit = float(
-            constraints.get("daily_sodium_limit_mg", HYPERTENSION_DAILY_SODIUM_LIMIT_MG)
-        )
-        meal_sodium_limit = float(
-            constraints.get("max_meal_sodium_mg", daily_sodium_limit * share)
-        )
-        if float(meal.get("sodium_mg", 0)) >= meal_sodium_limit:
-            return False
+        if not is_unverified and "sodium_mg" not in missing and meal.get("sodium_mg") is not None:
+            daily_sodium_limit = float(
+                constraints.get("daily_sodium_limit_mg", HYPERTENSION_DAILY_SODIUM_LIMIT_MG)
+            )
+            meal_sodium_limit = float(
+                constraints.get("max_meal_sodium_mg", daily_sodium_limit * share)
+            )
+            if float(meal.get("sodium_mg", 0)) >= meal_sodium_limit:
+                return False
 
     if "Diabetes" in chronic_diseases:
-        if meal.get("has_grain_or_starchy_or_sugar", False) and not meal.get(
-            "is_high_fibre_complex_carb", False
+        if (
+            not is_unverified
+            and meal.get("has_grain_or_starchy_or_sugar", False)
+            and not meal.get("is_high_fibre_complex_carb", False)
         ):
             return False
 
     if "Heart Disease" in chronic_diseases:
         if meal.get("has_processed_or_fried", False):
             return False
-        if not meal.get("is_low_sat_fat", False):
+        if (
+            not is_unverified
+            and "saturated_fat_g" not in missing
+            and meal.get("saturated_fat_g") is not None
+            and not meal.get("is_low_sat_fat", False)
+        ):
             return False
 
     calories = float(meal.get("calories", 0))
@@ -577,7 +574,7 @@ def _build_meal_cautions(
     if missing:
         labels = {"sodium_mg":"sodium", "potassium_mg":"potassium",
                   "fibre_g":"fibre", "saturated_fat_g":"saturated fat"}
-        cautions.append("No recorded value for " + ", ".join(labels[k] for k in missing) + ".")
+        cautions.append("No recorded value for " + ", ".join(labels[k] for k in missing) + "-please verify ingredients & monitor portions.")
     return cautions
 
 
