@@ -772,10 +772,7 @@ def _apply_layer_10_output_and_safety(
     wm.active_constraints["target_calories"] = wm.target_calories
     policy = calorie_policy(wm)
     wm.active_constraints["calorie_policy"] = policy
-    wm.active_constraints["daily_caps"] = {
-        k: v for k, v in (("carbs_g", wm.nutrient_targets.carbs_cap_g),
-                          ("fat_g", wm.nutrient_targets.fat_cap_g)) if v is not None
-    }
+    wm.active_constraints["daily_caps"] = {}
     wm.active_constraints["daily_sodium_limit_mg"] = (
         wm.nutrient_targets.sodium_limit_mg
         if wm.nutrient_targets.sodium_limit_mg is not None
