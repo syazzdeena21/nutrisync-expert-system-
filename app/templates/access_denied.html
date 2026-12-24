@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}NutriSync — Access Denied (Rule 2){% endblock %}
+
+{% block body %}
+<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;">
+    <section class="card" style="max-width:620px;width:100%;border-top:4px solid #F43F5E;">
+        <span class="pill pill-rose">Access Denied &middot; Rule 2</span>
+        <h1 style="margin:12px 0 8px;font-size:24px;">Adult Assessment Required (Age 18+)</h1>
+        <p style="font-size:14px;color:#475569;line-height:1.6;">
+            You entered an age of <strong>{{ result.raw_inputs.age }}</strong>.
+            Per Layer 1 Rule 2, NutriSync is restricted to adults aged <strong>18 years and above</strong>.
+        </p>
+
+        {% if result.warnings %}
+        <div class="alert-banner alert-critical" style="margin:16px 0;" role="alert">
+            {% for w in result.warnings %}
+            <span>{{ w }}</span>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div style="margin-top:20px;">
+            <a href="{{ url_for('main.index') }}" class="btn btn-primary">Back to Sign In / Onboarding</a>
+        </div>
+
+        <div class="disclaimer-footer" style="margin-top:20px;">
+            <span><strong>Disclaimer (Rule 61):</strong> {{ disclaimer }}</span>
+        </div>
+    </section>
+</div>
+{% endblock %}

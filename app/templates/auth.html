@@ -1,0 +1,362 @@
+{% extends "base.html" %}
+
+{% block title %}NutriSync — Sign In &amp; Personalized Onboarding{% endblock %}
+
+{% block body %}
+{% set fd = form_data if form_data is defined and form_data else {} %}
+{% set active_mode = mode if mode is defined and mode else 'login' %}
+<div class="auth-centered-page">
+    <div class="auth-card auth-card-elevated">
+        <!-- Emerald Brand Header inside Card -->
+        <div class="auth-card-banner">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <div class="brand-row">
+                    <span class="brand-icon" style="background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.28);box-shadow:none;">NS</span>
+                    <div>
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <span style="font-size:1.2rem;font-weight:800;color:#fff;">NutriSync</span>
+                            <span style="font-size:0.68rem;font-weight:700;padding:2px 9px;border-radius:999px;background:rgba(255,255,255,0.14);color:#A7F3D0;border:1px solid rgba(255,255,255,0.25);text-transform:uppercase;letter-spacing:0.04em;">Clinical Nutrition</span>
+                        </div>
+                        <div style="font-size:0.78rem;color:#D1FAE5;">Personalized Dietary Guidance Portal</div>
+                    </div>
+                </div>
+
+                <a href="{{ url_for('main.index') }}" class="auth-home-link">
+                    &larr; Back to Home
+                </a>
+            </div>
+        </div>
+
+        <!-- Form Content Area -->
+        <div class="auth-card-body">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:18px;border-bottom:1px solid var(--emerald-border);flex-wrap:wrap;">
+                <div class="tab-group" role="tablist">
+                    <button type="button" id="tab-login" class="tab-btn {% if active_mode != 'signup' %}active{% endif %}">Sign In</button>
+                    <button type="button" id="tab-signup" class="tab-btn {% if active_mode == 'signup' %}active{% endif %}">Create Account</button>
+                </div>
+            </div>
+
+            {% if login_error %}
+            <div class="alert-banner alert-critical" style="margin-top:16px;" role="alert">{{ login_error }}</div>
+            {% endif %}
+            {% if login_success %}
+            <div class="alert-banner alert-info" style="margin-top:16px;" role="status">{{ login_success }}</div>
+            {% endif %}
+            {% if signup_error %}
+            <div class="alert-banner alert-critical" style="margin-top:16px;" role="alert">{{ signup_error }}</div>
+            {% endif %}
+
+            <!-- Sign In Form -->
+            <form id="login-form" action="{{ url_for('main.auth_login') }}" method="post" novalidate class="{% if active_mode == 'signup' %}hidden{% endif %}" style="margin-top:22px;display:flex;flex-direction:column;gap:16px;">
+                <div>
+                    <h2 style="margin:0;font-size:1.25rem;font-weight:800;color:var(--text);">Welcome back to NutriSync</h2>
+                    <p style="margin:4px 0 0;font-size:0.86rem;color:var(--text-subtle);">
+                        Sign in to check today's meal plan, hydration progress, and smart dish swaps.
+                    </p>
+                </div>
+                <div>
+                    <label for="login-email" class="field-label">Email Address</label>
+                    <input id="login-email" name="email" type="email" class="field-input" placeholder="e.g. user@gmail.com or user@uitm.edu.my" value="{{ login_email if login_email is defined else '' }}" autocomplete="email" required>
+                    <p id="login-email-error" class="field-feedback" aria-live="polite"></p>
+                </div>
+                <div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                        <label for="login-password" class="field-label" style="margin-bottom:0;">Password</label>
+                        <button type="button" id="toggle-reset-panel" class="link-inline-btn">Reset / Upgrade Password</button>
+                    </div>
+                    <div class="password-input-wrap">
+                        <input id="login-password" name="password" type="password" class="field-input has-toggle" placeholder="Enter your password" autocomplete="current-password" required>
+                        <button type="button" class="password-toggle-btn" data-toggle-password="login-password" aria-label="Show password" aria-pressed="false">
+                            <svg class="icon-svg eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                            <svg class="icon-svg eye-closed hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                                <line x1="1" y1="1" x2="23" y2="23"></line>
+                            </svg>
+                        </button>
+                    </div>
+                    <p id="login-password-error" class="field-feedback" aria-live="polite"></p>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%;padding:12px 18px;">Sign In to My Plan</button>
+            </form>
+
+            <!-- Safe Password Reset / Legacy Account Upgrade Form (Preserves All Saved User Data) -->
+            <form id="reset-password-form" action="{{ url_for('main.auth_reset_password') }}" method="post" novalidate class="auth-reset-box {% if not (show_reset is defined and show_reset) %}hidden{% endif %}">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                    <div>
+                        <h3 style="margin:0;font-size:0.98rem;font-weight:800;color:var(--emerald);">Set a New Secure Password</h3>
+                        <p style="margin:3px 0 0;font-size:0.8rem;color:var(--text-subtle);">
+                            Update your password to meet NutriSync's 8-character security standard. All your saved profile, meal plans, and logs remain intact.
+                        </p>
+                    </div>
+                    <button type="button" id="close-reset-panel" class="link-inline-btn" aria-label="Close password reset">Close</button>
+                </div>
+
+                {% if reset_error %}
+                <div class="alert-banner alert-critical" style="padding:10px 14px;font-size:0.82rem;" role="alert">{{ reset_error }}</div>
+                {% endif %}
+
+                <div>
+                    <label for="reset-email" class="field-label">Registered Email Address</label>
+                    <input id="reset-email" name="email" type="email" class="field-input" placeholder="e.g. user@gmail.com or user@uitm.edu.my" value="{{ reset_email if reset_email is defined else '' }}" required>
+                    <p id="reset-email-error" class="field-feedback" aria-live="polite"></p>
+                </div>
+
+                <div>
+                    <label for="reset-new-password" class="field-label">New Strong Password</label>
+                    <div class="password-input-wrap">
+                        <input id="reset-new-password" name="new_password" type="password" class="field-input has-toggle" placeholder="Minimum 8 characters" autocomplete="new-password" required>
+                        <button type="button" class="password-toggle-btn" data-toggle-password="reset-new-password" aria-label="Show password" aria-pressed="false">
+                            <svg class="icon-svg eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                            <svg class="icon-svg eye-closed hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                                <line x1="1" y1="1" x2="23" y2="23"></line>
+                            </svg>
+                        </button>
+                    </div>
+                    <p id="reset-password-error" class="field-feedback" aria-live="polite"></p>
+                </div>
+
+                <div>
+                    <label for="reset-confirm-password" class="field-label">Confirm New Password</label>
+                    <div class="password-input-wrap">
+                        <input id="reset-confirm-password" name="confirm_password" type="password" class="field-input has-toggle" placeholder="Re-enter your new password" autocomplete="new-password" required>
+                        <button type="button" class="password-toggle-btn" data-toggle-password="reset-confirm-password" aria-label="Show confirm password" aria-pressed="false">
+                            <svg class="icon-svg eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                            <svg class="icon-svg eye-closed hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                                <line x1="1" y1="1" x2="23" y2="23"></line>
+                            </svg>
+                        </button>
+                    </div>
+                    <p id="reset-confirm-error" class="field-feedback" aria-live="polite"></p>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-sm" style="width:100%;padding:10px 16px;">Update Password &amp; Sign In</button>
+            </form>
+
+            <!-- 3-Step Onboarding Form -->
+            <form id="signup-form" action="{{ url_for('main.auth_signup') }}" method="post" novalidate data-initial-mode="{{ active_mode }}" class="{% if active_mode != 'signup' %}hidden{% endif %}" style="margin-top:22px;display:flex;flex-direction:column;gap:16px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <div>
+                        <h2 style="margin:0;font-size:1.15rem;font-weight:800;">Quick 3-Step Health Setup</h2>
+                        <p style="margin:2px 0 0;font-size:0.8rem;color:var(--text-muted);">Takes less than 60 seconds to personalize your daily meals.</p>
+                    </div>
+                    <span id="wizard-step-counter" class="font-mono" style="font-size:0.82rem;font-weight:800;color:var(--emerald);">Step 1 of 3</span>
+                </div>
+
+                <div class="grid-3" style="gap:8px;">
+                    <div id="wizard-bar-1" style="height:6px;border-radius:999px;background:var(--teal);"></div>
+                    <div id="wizard-bar-2" style="height:6px;border-radius:999px;background:var(--border);"></div>
+                    <div id="wizard-bar-3" style="height:6px;border-radius:999px;background:var(--border);"></div>
+                </div>
+
+                <div id="underage-alert" class="alert-banner alert-critical hidden" role="alert">
+                    <strong>Age Requirement:</strong> NutriSync is designed for adults aged 18 and above.
+                </div>
+
+                <!-- Step 1: Account & Age -->
+                <div id="wizard-step-1" style="display:flex;flex-direction:column;gap:12px;">
+                    <div>
+                        <label for="signup-name" class="field-label">Full Name</label>
+                        <input id="signup-name" name="full_name" type="text" class="field-input" placeholder="e.g. Aiman Hakim" value="{{ fd.get('full_name', '') }}" autocomplete="name" required>
+                        <p id="signup-name-error" class="field-feedback" aria-live="polite"></p>
+                    </div>
+                    <div>
+                        <label for="signup-email" class="field-label">Email Address</label>
+                        <input id="signup-email" name="email" type="email" class="field-input" placeholder="e.g. user@gmail.com or user@uitm.edu.my" value="{{ fd.get('email', '') }}" autocomplete="email" required>
+                        <p id="signup-email-error" class="field-feedback" aria-live="polite"></p>
+                    </div>
+                    <div>
+                        <label for="signup-password" class="field-label">Password</label>
+                        <div class="password-input-wrap">
+                            <input id="signup-password" name="password" type="password" class="field-input has-toggle" placeholder="Create a strong password (min 8 characters)" autocomplete="new-password" required>
+                            <button type="button" class="password-toggle-btn" data-toggle-password="signup-password" aria-label="Show password" aria-pressed="false">
+                                <svg class="icon-svg eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                </svg>
+                                <svg class="icon-svg eye-closed hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <!-- Real-time Password Strength Indicator -->
+                        <div class="pw-strength-wrap" aria-live="polite">
+                            <div class="pw-strength-header">
+                                <span class="pw-strength-title">Password Strength</span>
+                                <span id="pw-strength-label" class="pw-strength-badge">Enter password</span>
+                            </div>
+                            <div class="pw-strength-bars" aria-hidden="true">
+                                <span id="pw-bar-1" class="pw-strength-bar"></span>
+                                <span id="pw-bar-2" class="pw-strength-bar"></span>
+                                <span id="pw-bar-3" class="pw-strength-bar"></span>
+                            </div>
+                        </div>
+
+                        <!-- Interactive Password Requirements Checklist -->
+                        <ul id="pw-requirements-list" class="pw-checklist" aria-label="Password requirements">
+                            <li class="pw-req-item" data-pw-rule="length">
+                                <span class="pw-req-icon" aria-hidden="true">&#9675;</span>
+                                <span>Minimum 8 characters</span>
+                            </li>
+                            <li class="pw-req-item" data-pw-rule="upper">
+                                <span class="pw-req-icon" aria-hidden="true">&#9675;</span>
+                                <span>At least one uppercase letter (A&ndash;Z)</span>
+                            </li>
+                            <li class="pw-req-item" data-pw-rule="lower">
+                                <span class="pw-req-icon" aria-hidden="true">&#9675;</span>
+                                <span>At least one lowercase letter (a&ndash;z)</span>
+                            </li>
+                            <li class="pw-req-item" data-pw-rule="number">
+                                <span class="pw-req-icon" aria-hidden="true">&#9675;</span>
+                                <span>At least one number (0&ndash;9)</span>
+                            </li>
+                            <li class="pw-req-item" data-pw-rule="special">
+                                <span class="pw-req-icon" aria-hidden="true">&#9675;</span>
+                                <span>At least one special character (!@#$%^&amp;*)</span>
+                            </li>
+                        </ul>
+                        <p id="signup-password-error" class="field-feedback" aria-live="polite"></p>
+                    </div>
+                    <div>
+                        <label for="signup-confirm-password" class="field-label">Confirm Password</label>
+                        <div class="password-input-wrap">
+                            <input id="signup-confirm-password" name="confirm_password" type="password" class="field-input has-toggle" placeholder="Re-enter your password" autocomplete="new-password" required>
+                            <button type="button" class="password-toggle-btn" data-toggle-password="signup-confirm-password" aria-label="Show confirm password" aria-pressed="false">
+                                <svg class="icon-svg eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                </svg>
+                                <svg class="icon-svg eye-closed hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                                </svg>
+                            </button>
+                        </div>
+                        <p id="signup-confirm-error" class="field-feedback" aria-live="polite"></p>
+                    </div>
+                    <div class="grid-2">
+                        <div>
+                            <label for="signup-age" class="field-label">Age (18+ years)</label>
+                            <input id="signup-age" name="age" type="number" min="1" max="110" value="{{ fd.get('age', 29) }}" class="field-input tabular-nums" required>
+                        </div>
+                        <div>
+                            <label for="signup-gender" class="field-label">Biological Sex (for BMR)</label>
+                            <select id="signup-gender" name="gender" class="field-select">
+                                {% for g in genders %}
+                                <option value="{{ g }}" {% if fd.get('gender') == g %}selected{% endif %}>{{ g }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div style="display:flex;justify-content:flex-end;">
+                        <button type="button" id="wizard-next-1" class="btn btn-primary">Next: Body &amp; Diet &rarr;</button>
+                    </div>
+                </div>
+
+                <!-- Step 2: Biometrics, Activity & Diet -->
+                <div id="wizard-step-2" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+                    <div class="grid-3">
+                        <div>
+                            <label for="signup-height" class="field-label">Height (cm)</label>
+                            <input id="signup-height" name="height_cm" type="number" step="0.1" value="{{ fd.get('height_cm', 165) }}" class="field-input tabular-nums" required>
+                        </div>
+                        <div>
+                            <label for="signup-weight" class="field-label">Current Weight (kg)</label>
+                            <input id="signup-weight" name="starting_weight_kg" type="number" step="0.1" value="{{ fd.get('starting_weight_kg', 68) }}" class="field-input tabular-nums" required>
+                        </div>
+                        <div>
+                            <label for="signup-target-weight" class="field-label">Goal Weight (kg)</label>
+                            <input id="signup-target-weight" name="target_weight_kg" type="number" step="0.1" value="{{ fd.get('target_weight_kg', 60) }}" class="field-input tabular-nums">
+                        </div>
+                    </div>
+
+                    <div class="grid-3">
+                        <div>
+                            <label for="signup-activity" class="field-label">Daily Activity</label>
+                            <select id="signup-activity" name="activity_level" class="field-select">
+                                {% for lvl in activity_levels %}
+                                <option value="{{ lvl }}" {% if fd.get('activity_level', 'Moderately Active') == lvl %}selected{% endif %}>{{ lvl }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label for="signup-goal" class="field-label">Primary Goal</label>
+                            <select id="signup-goal" name="health_goal" class="field-select">
+                                <option value="Maintain" {% if fd.get('health_goal') in ('', 'Maintain') %}selected{% endif %}>Maintain Weight</option>
+                                <option value="Weight_Loss" {% if fd.get('health_goal', 'Weight_Loss') == 'Weight_Loss' %}selected{% endif %}>Weight Loss</option>
+                                <option value="Weight_Gain" {% if fd.get('health_goal') == 'Weight_Gain' %}selected{% endif %}>Weight Gain</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="signup-diet" class="field-label">Diet Preference</label>
+                            <select id="signup-diet" name="diet_type" class="field-select">
+                                {% for dt in diet_types %}
+                                <option value="{{ dt }}" {% if fd.get('diet_type', selected_diet|default('Balanced')) == dt %}selected{% endif %}>{{ dt }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="padding:12px;border-radius:12px;background:var(--emerald-soft);border:1px solid var(--emerald-border);text-align:center;">
+                        <span style="font-size:0.8rem;color:var(--text-subtle);">Estimated Asian BMI: </span>
+                        <strong id="signup-bmi-preview" class="font-mono" style="font-size:0.88rem;color:var(--emerald);">25.0 (Overweight)</strong>
+                    </div>
+
+                    <div style="display:flex;justify-content:space-between;">
+                        <button type="button" id="wizard-prev-2" class="btn btn-secondary">&larr; Back</button>
+                        <button type="button" id="wizard-next-2" class="btn btn-primary">Next: Health &amp; Allergies &rarr;</button>
+                    </div>
+                </div>
+
+                <!-- Step 3: Chronic Diseases & 7 Allergies -->
+                <div id="wizard-step-3" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+                    <div>
+                        <p class="field-label">Existing Health Conditions (Optional)</p>
+                        <div class="grid-2">
+                            {% for cond in chronic_diseases %}
+                            <label class="chip-toggle">
+                                <span>{{ cond }}</span>
+                                <input type="checkbox" name="chronic_diseases" value="{{ cond }}" {% if cond in fd.get('chronic_diseases', []) %}checked{% endif %}>
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div>
+                        <p class="field-label">Food Allergies &amp; Intolerances (Optional)</p>
+                        <div class="grid-2">
+                            {% for allergy in allergies %}
+                            <label class="chip-toggle">
+                                <span>{{ allergy }}</span>
+                                <input type="checkbox" name="allergies" value="{{ allergy }}" {% if allergy in fd.get('allergies', []) %}checked{% endif %}>
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div style="display:flex;justify-content:space-between;">
+                        <button type="button" id="wizard-prev-3" class="btn btn-secondary">&larr; Back</button>
+                        <button type="submit" class="btn btn-primary">Create My Meal Plan</button>
+                    </div>
+                </div>
+            </form>
+
+            <div class="disclaimer-footer" style="margin-top:20px;background:var(--emerald-soft);border-color:var(--emerald-border);">
+                <span><strong>Health Notice:</strong> {{ disclaimer }}</span>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

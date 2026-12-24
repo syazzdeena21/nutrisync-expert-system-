@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="app-shell">
+    <!-- Primary Sidebar -->
+    <aside id="app-sidebar" class="sidebar" aria-label="Primary Sidebar">
+        <div>
+            <div class="sidebar-brand">
+                <a href="{{ url_for('main.dashboard') }}" class="brand-row">
+                    <span class="brand-icon" aria-hidden="true">NS</span>
+                    <span class="brand-title">NutriSync</span>
+                    <span class="brand-badge">Care</span>
+                </a>
+            </div>
+
+            <div class="sidebar-profile-wrap">
+                <div class="sidebar-profile-card">
+                    <div class="profile-card-top">
+                        <div class="avatar-circle">{{ initials }}</div>
+                        <div class="profile-card-meta">
+                            <div class="profile-card-name">{{ user.full_name }}</div>
+                            <div class="profile-card-sub tabular-nums">{{ profile.age }} yrs &middot; {{ result.age_group }}</div>
+                        </div>
+                    </div>
+                    <div class="profile-card-tags">
+                        <span class="pill pill-teal font-mono tabular-nums">BMI {{ "%.1f"|format(result.bmi) }} &middot; {{ result.bmi_category }}</span>
+                    </div>
+                    <div class="profile-card-goal">
+                        <span style="font-weight:700;color:#6EE7B7;">{{ (result.effective_goal or 'Maintenance').replace('_', ' ') }}</span>
+                        <span>{{ profile.diet_type or 'Balanced' }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav" aria-label="Primary navigation">
+                <a href="{{ url_for('main.dashboard') }}" class="nav-item {% if active_page == 'dashboard' %}active{% endif %}">
+                    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+                    <span>Daily Overview</span>
+                </a>
+                <a href="{{ url_for('main.meal_plan') }}" class="nav-item {% if active_page == 'meal-plan' %}active{% endif %}">
+                    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+                    <span>Meal Plan &amp; Swaps</span>
+                </a>
+                <a href="{{ url_for('main.calendar') }}" class="nav-item {% if active_page == 'calendar' %}active{% endif %}">
+                    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                    <span>Progress &amp; Activity</span>
+                </a>
+                <a href="{{ url_for('main.rules') }}" class="nav-item {% if active_page == 'rules' %}active{% endif %}">
+                    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                    <span>Clinical Logic (61 Rules)</span>
+                </a>
+                <a href="{{ url_for('main.profile') }}" class="nav-item {% if active_page == 'profile' %}active{% endif %}">
+                    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
+                    <span>Health Profile</span>
+                </a>
+            </nav>
+        </div>
+
+        <div class="sidebar-footer">
+            <form action="{{ url_for('main.auth_logout') }}" method="post">
+                <button type="submit" class="btn-signout">
+                    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                    <span>Sign Out</span>
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <div class="main-area">
+        <!-- Top Header -->
+        <header class="top-header">
+            <div class="header-left">
+                <button type="button" id="mobile-menu-open" class="icon-btn mobile-menu-btn" aria-label="Open navigation menu">
+                    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                </button>
+                <div class="header-title-group">
+                    <div class="breadcrumb">
+                        <span>NutriSync</span>
+                        <span>&rsaquo;</span>
+                        <span class="breadcrumb-current">
+                            {% if active_page == 'dashboard' %}Daily Overview
+                            {% elif active_page == 'calendar' %}Progress &amp; Activity
+                            {% elif active_page == 'meal-plan' %}Daily Meal Protocol
+                            {% elif active_page == 'rules' %}Safety &amp; Rule Transparency
+                            {% else %}Health Profile{% endif %}
+                        </span>
+                    </div>
+                    <h1 class="header-title">
+                        {% if active_page == 'dashboard' %}Your Daily Nutrition Overview
+                        {% elif active_page == 'calendar' %}Weight, Steps &amp; Meal History
+                        {% elif active_page == 'meal-plan' %}Personalized Daily Meal Plan
+                        {% elif active_page == 'rules' %}How NutriSync Personalizes Your Plan
+                        {% else %}Health &amp; Dietary Profile{% endif %}
+                    </h1>
+                </div>
+            </div>
+
+            <div class="header-right">
+                <button type="button" id="comfort-mode-btn" class="icon-btn" aria-pressed="false" title="Enlarge text for easier reading">
+                    <span style="font-weight:800;">Aa</span>
+                    <span class="hide-sm">Larger Text</span>
+                </button>
+
+                <div class="profile-menu-wrap" id="profile-menu-wrap">
+                    <button
+                        type="button"
+                        id="profile-menu-btn"
+                        class="profile-trigger {% if active_page == 'profile' %}active{% endif %}"
+                        aria-haspopup="menu"
+                        aria-expanded="false"
+                        aria-controls="profile-dropdown"
+                    >
+                        <span class="avatar-circle avatar-sm">{{ initials }}</span>
+                        <span class="profile-trigger-name">{{ user.full_name }}</span>
+                        <svg class="profile-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" aria-hidden="true">
+                            <polyline points="6 9 12 15 18 9"/>
+                        </svg>
+                    </button>
+
+                    <div id="profile-dropdown" class="profile-dropdown" role="menu" aria-labelledby="profile-menu-btn" hidden>
+                        <a href="{{ url_for('main.profile') }}" class="profile-dropdown-item" role="menuitem">
+                            <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <circle cx="12" cy="8" r="4"/>
+                                <path d="M20 21a8 8 0 0 0-16 0"/>
+                            </svg>
+                            <span>Edit Profile</span>
+                        </a>
+
+                        <div class="profile-dropdown-divider" role="separator"></div>
+
+                        <form action="{{ url_for('main.auth_logout') }}" method="post" class="profile-dropdown-form">
+                            <button type="submit" class="profile-dropdown-item profile-dropdown-signout" role="menuitem">
+                                <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                                    <polyline points="16 17 21 12 16 7"/>
+                                    <line x1="21" y1="12" x2="9" y2="12"/>
+                                </svg>
+                                <span>Sign Out</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div id="async-error-toast" class="toast-banner hidden" style="border-color:#FECDD3;background:var(--rose-soft);" role="alert" aria-live="assertive">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+                <div>
+                    <strong style="font-size:0.85rem;color:#9F1239;">Sync Notice</strong>
+                    <p id="async-error-message" style="margin:4px 0 0;font-size:0.8rem;color:#881337;"></p>
+                </div>
+                <button type="button" id="dismiss-async-error-btn" style="background:none;border:none;font-size:18px;color:#9F1239;cursor:pointer;" aria-label="Dismiss">&times;</button>
+            </div>
+        </div>
+
+        <main class="page-content">
+            {% block page_content %}{% endblock %}
+
+            <!-- Rule 61 Persistent Health Disclaimer -->
+            <footer class="disclaimer-footer" role="contentinfo" aria-label="Health Information Notice">
+                <svg class="icon-svg" style="color:var(--emerald);margin-top:2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                <span><strong style="color:var(--emerald);">Health Guidance Notice:</strong> {{ disclaimer }}</span>
+            </footer>
+        </main>
+    </div>
+</div>
+{% endblock %}

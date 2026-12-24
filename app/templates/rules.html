@@ -1,0 +1,715 @@
+{% extends "_shell.html" %}
+
+{% block title %}NutriSync — How Your Plan Is Personalized{% endblock %}
+
+{% block page_content %}
+{# Safely normalize backend variables from Supabase / rules engine without assuming optional keys exist #}
+{% set has_result = (result is defined and result is not none) %}
+{% set has_profile = (profile is defined and profile is not none) %}
+{% set targets = result.nutrient_targets if (has_result and result.nutrient_targets is defined and result.nutrient_targets is not none) else none %}
+{% set rules_list = catalog_rules if (catalog_rules is defined and catalog_rules) else [] %}
+
+{% set norm_ns = namespace(items=[]) %}
+{% for rule in rules_list %}
+    {% set raw_layer = rule.layer_number if (rule.layer_number is defined and rule.layer_number is not none) else 0 %}
+    {% set layer_int = raw_layer|int %}
+    {% set raw_fired = rule.is_fired if (rule.is_fired is defined) else false %}
+    {% set is_rule_fired = true if (raw_fired and ((raw_fired|string|lower) not in ['false', '0', 'none', ''])) else false %}
+    {% set _ = norm_ns.items.append({
+        'layer_number': layer_int,
+        'rule_code': rule.rule_code if (rule.rule_code is defined and rule.rule_code is not none) else '',
+        'rule_name': rule.rule_name if (rule.rule_name is defined and rule.rule_name is not none) else 'Unnamed Rule',
+        'if_condition': rule.if_condition if (rule.if_condition is defined and rule.if_condition is not none) else '',
+        'then_action': rule.then_action if (rule.then_action is defined and rule.then_action is not none) else '',
+        'audit_explanation': rule.audit_explanation if (rule.audit_explanation is defined and rule.audit_explanation is not none) else '',
+        'is_active': rule.is_active, 'is_fired': is_rule_fired
+    }) %}
+{% endfor %}
+
+{% set grouped_rules = norm_ns.items | groupby('layer_number') %}
+{% set total_rules_count = norm_ns.items | length %}
+{% set computed_fired = norm_ns.items | selectattr('is_fired') | list | length %}
+{% set active_fired_count = computed_fired %}
+{% set inactive_count = [0, total_rules_count - active_fired_count]|max %}
+{% set fired_pct = ((active_fired_count / total_rules_count) * 100)|round|int if total_rules_count > 0 else 0 %}
+
+{% set has_fired_total_mismatch = (fired_total is defined and fired_total is not none and (fired_total|int) != computed_fired) %}
+{% set engine_fired_count = (result.fired_rules|length) if (has_result and result.fired_rules is defined and result.fired_rules is not none) else none %}
+{% set has_engine_mismatch = (engine_fired_count is not none and engine_fired_count != computed_fired) %}
+
+{% set active_plan_date_iso = ((active_plan.plan_date|string)[:10]) if (active_plan is defined and active_plan and active_plan.plan_date is defined and active_plan.plan_date) else '' %}
+{% set has_plan_slots = (plan_slots is defined and plan_slots) %}
+{% set split_ns = namespace(parts=[]) %}
+{% if has_plan_slots %}
+    {% for s in plan_slots %}
+        {% if s.meal_type is defined and s.share_pct is defined and s.share_pct is not none %}
+            {% set _ = split_ns.parts.append((s.share_pct|string) ~ '% ' ~ s.meal_type) %}
+        {% endif %}
+    {% endfor %}
+{% endif %}
+
+{% set has_bmi = (has_result and result.bmi is defined and result.bmi is not none) %}
+{% set has_target_cal = (has_result and result.target_calories is defined and result.target_calories is not none) %}
+{% set has_water_l = (targets and targets.water_target_l is defined and targets.water_target_l is not none) %}
+{% set has_bmr = (has_result and result.bmr is defined and result.bmr is not none) %}
+{% set has_tdee = (has_result and result.daily_calories is defined and result.daily_calories is not none) %}
+{% set has_sodium_limit = (targets and targets.sodium_limit_mg is defined and targets.sodium_limit_mg is not none and (targets.sodium_limit_mg|float) > 0) %}
+{% set has_effective_goal = (has_result and result.effective_goal is defined and result.effective_goal) %}
+{% set has_profile_age = (has_profile and profile.age is defined and profile.age is not none) %}
+{% set has_diet_type = (has_profile and profile.diet_type is defined and profile.diet_type) %}
+{% set has_activity_level = (has_profile and profile.activity_level is defined and profile.activity_level) %}
+{% set has_conditions = (conditions is defined and conditions) %}
+{% set has_allergies = (allergies is defined and allergies) %}
+{% set has_completion = (has_plan_slots and completed_count is defined and completed_count is not none) %}
+
+{% set layer_titles = {
+    1: 'Layer 1 — Adult Age Verification',
+    2: 'Layer 2 — Life Stage & Asian WHO BMI Classification',
+    3: 'Layer 3 — Physical Activity & Per-kg Nutrient Ranges',
+    4: 'Layer 4 — Basal Metabolic Rate (BMR) & Calorie Tiers',
+    5: 'Layer 5 — Weight Goal Adjustments & Safety Floors',
+    6: 'Layer 6 — Diet Style Preferences',
+    7: 'Layer 7 — Chronic Health Condition Protections',
+    8: 'Layer 8 — Food Allergy & Intolerance Exclusions',
+    9: 'Layer 9 — Multi-Condition Conflict & Senior Safeguards',
+    10: 'Layer 10 — Daily Meal Distribution & Clinical Disclaimer'
+} %}
+
+{% set layer_short_titles = {
+    1: 'Layer 1: Adult Eligibility',
+    2: 'Layer 2: Age & Asian BMI',
+    3: 'Layer 3: Activity Multipliers',
+    4: 'Layer 4: BMR & Calorie Tiers',
+    5: 'Layer 5: Weight Goals',
+    6: 'Layer 6: Diet Preferences',
+    7: 'Layer 7: Chronic Conditions',
+    8: 'Layer 8: Food Allergies',
+    9: 'Layer 9: Conflict Safeguards',
+    10: 'Layer 10: Meal Split & Safety'
+} %}
+
+<style>
+  /* --- Card 1: Engine Overview --- */
+  .rules-hero-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px 20px;
+  }
+
+  .rules-hero-copy {
+    flex: 1 1 300px;
+    min-width: 0;
+  }
+
+  .rules-hero-copy .card-subtitle {
+    max-width: 60ch;
+    margin-top: 4px;
+  }
+
+  .rules-hero-badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    flex: 0 0 auto;
+    padding-top: 2px;
+  }
+
+  .rules-coverage-strip {
+    margin: 14px 0 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .rules-progress-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font-size: 0.78rem;
+    color: var(--text-subtle, #475569);
+  }
+
+  .rules-steps-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .rules-step-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px;
+    border-radius: 12px;
+    background: var(--bg-page, #f8fafc);
+    border: 1px solid var(--border, #e2e8f0);
+  }
+
+  .rules-step-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .rules-step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--emerald-soft, #ecfdf5);
+    color: var(--emerald, #047857);
+    border: 1px solid var(--emerald-border, #a7f3d0);
+    font-size: 0.72rem;
+    font-weight: 800;
+    flex: 0 0 auto;
+  }
+
+  .rules-step-desc {
+    margin: 0;
+    font-size: 0.79rem;
+    line-height: 1.45;
+    color: var(--text-subtle, #475569);
+  }
+
+  /* --- Card 2: Health Benchmarks --- */
+  .rules-bench-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-bottom: 14px;
+  }
+
+  .rules-bench-grid {
+    display: grid;
+    gap: 12px;
+  }
+
+  .rules-bench-grid.is-cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .rules-bench-grid.is-cols-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .rules-bench-grid.is-cols-auto {
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  }
+
+  .rules-metric-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--bg-page, #f8fafc);
+    border: 1px solid var(--border, #e2e8f0);
+    min-width: 0;
+  }
+
+  .rules-metric-val {
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--text, #0f172a);
+    line-height: 1.25;
+  }
+
+  .rules-metric-sub {
+    font-size: 0.74rem;
+    color: var(--text-muted, #64748b);
+    font-weight: 500;
+  }
+
+  .rules-constraints-grid {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border, #e2e8f0);
+    display: grid;
+    gap: 12px;
+    align-items: start;
+  }
+
+  .rules-constraints-grid.is-cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .rules-constraints-grid.is-cols-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .rules-constraint-group {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .rules-constraint-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-muted, #64748b);
+  }
+
+  .rules-constraint-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .rules-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: var(--bg-page, #f8fafc);
+    border: 1px solid var(--border, #e2e8f0);
+    color: var(--text, #1e293b);
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
+  .rules-tag-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    flex: 0 0 auto;
+  }
+
+  .rules-tag-dot.is-diet { background: #059669; }
+  .rules-tag-dot.is-activity { background: #64748b; }
+  .rules-tag-dot.is-condition { background: #d97706; }
+  .rules-tag-dot.is-allergen { background: #e11d48; }
+  .rules-tag-dot.is-sodium { background: #0d9488; }
+
+  /* --- Filter Toolbar & Rule Cards --- */
+  .rules-toolbar-card {
+    padding: 14px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .rules-toolbar-controls {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .rules-search-input {
+    width: 250px;
+    max-width: 100%;
+    padding: 7px 12px;
+    font-size: 0.82rem;
+  }
+
+  .rules-layer-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    border-bottom: 1px solid var(--border, #e2e8f0);
+    padding-bottom: 7px;
+  }
+
+  .rule-card {
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    border-left-width: 4px;
+  }
+
+  .rule-card.is-fired {
+    background: #ffffff;
+    border-color: var(--emerald-border, #a7f3d0);
+    border-left-color: var(--emerald, #059669);
+  }
+
+  .rule-card.is-inactive {
+    background: var(--bg-page, #f8fafc);
+    border-color: var(--border, #e2e8f0);
+    border-left-color: #cbd5e1;
+  }
+
+  .rule-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .rule-logic-stack {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 0.8rem;
+  }
+
+  .rule-logic-box {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid var(--border, #e2e8f0);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .rule-card.is-fired .rule-logic-box {
+    background: var(--bg-page, #f8fafc);
+  }
+
+  .rule-explanation {
+    margin: 9px 0 0;
+    font-size: 0.8rem;
+    line-height: 1.48;
+    color: var(--text-subtle, #475569);
+  }
+
+  .rules-warning-suggestions {
+    margin: 5px 0 0;
+    font-size: 0.8rem;
+    font-weight: 500;
+    opacity: 0.92;
+  }
+
+  .rules-empty-state {
+    text-align: center;
+    padding: 28px 20px;
+  }
+
+  @media (max-width: 820px) {
+    .rules-steps-grid,
+    .rules-bench-grid.is-cols-3,
+    .rules-bench-grid.is-cols-4,
+    .rules-constraints-grid.is-cols-3,
+    .rules-constraints-grid.is-cols-4 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 540px) {
+    .rules-steps-grid,
+    .rules-bench-grid.is-cols-3,
+    .rules-bench-grid.is-cols-4,
+    .rules-constraints-grid.is-cols-3,
+    .rules-constraints-grid.is-cols-4 {
+      grid-template-columns: 1fr;
+    }
+
+    .rules-hero-badges {
+      justify-content: flex-start;
+    }
+  }
+</style>
+
+<!-- 3-Step Transparency Overview -->
+<section class="card" aria-label="How NutriSync Personalizes Your Plan">
+    <div class="rules-hero-head">
+        <div class="rules-hero-copy">
+            <div class="card-eyebrow">Clinical Decision Transparency</div>
+            <h2 class="card-title">{{ grouped_rules|length if grouped_rules else 10 }}-Layer Safety &amp; Personalization Engine</h2>
+            <p class="card-subtitle">
+                Every calorie target, water goal, and food filter is verified automatically using {{ total_rules_count }} deterministic clinical rules from your profile.
+            </p>
+        </div>
+        <div class="rules-hero-badges">
+            {% if active_plan_date_iso %}
+            <span class="pill pill-teal font-mono">{{ active_plan_date_iso }}</span>
+            {% endif %}
+            {% if has_completion %}
+            <span class="pill pill-sky font-mono tabular-nums">{{ completed_count }}/{{ plan_slots|length }} Meals Done</span>
+            {% endif %}
+            <span class="pill pill-emerald font-mono tabular-nums">{{ active_fired_count }} / {{ total_rules_count }} Safeguards Active</span>
+        </div>
+    </div>
+
+    {% if total_rules_count > 0 %}
+    <div class="rules-coverage-strip" aria-label="Active safeguards ratio">
+        <div class="rules-progress-head">
+            <span>Profile rule coverage &middot; {{ active_fired_count }} fired, {{ inactive_count }} not fired</span>
+            <strong class="font-mono tabular-nums" style="color:var(--emerald);">{{ fired_pct }}%</strong>
+        </div>
+        <div class="progress-track" style="height:6px;">
+            <div class="progress-fill" data-progress-pct="{{ fired_pct }}" style="background:var(--emerald);"></div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="rules-steps-grid">
+        <div class="rules-step-tile">
+            <div class="rules-step-head">
+                <span class="rules-step-num font-mono">1</span>
+                <strong style="font-size:0.86rem;color:var(--emerald);">Health Profile &amp; BMI</strong>
+            </div>
+            <p class="rules-step-desc">Evaluates your age group, Asian WHO BMI category, resting metabolism (BMR), and daily hydration needs.</p>
+        </div>
+        <div class="rules-step-tile">
+            <div class="rules-step-head">
+                <span class="rules-step-num font-mono">2</span>
+                <strong style="font-size:0.86rem;color:var(--emerald);">Medical &amp; Allergy Filters</strong>
+            </div>
+            <p class="rules-step-desc">Applies sodium, sugar, and fat limits for chronic conditions and blocks hidden allergen ingredients.</p>
+        </div>
+        <div class="rules-step-tile">
+            <div class="rules-step-head">
+                <span class="rules-step-num font-mono">3</span>
+                <strong style="font-size:0.86rem;color:var(--emerald);">Balanced Meal Matching</strong>
+            </div>
+            <p class="rules-step-desc">
+                {% if split_ns.parts %}
+                Distributes daily calories into {{ split_ns.parts | join(', ') }} with safe dish alternatives.
+                {% else %}
+                Distributes daily calories across Breakfast, Lunch, and Dinner with safe dish alternatives.
+                {% endif %}
+            </p>
+        </div>
+    </div>
+</section>
+
+{% if has_fired_total_mismatch or has_engine_mismatch %}
+<div class="alert-banner alert-warning" role="status">
+    <div style="font-size:0.84rem;">
+        <strong>Rule Count Notice:</strong>
+        {% if has_fired_total_mismatch %}
+            The backend reported <strong>{{ fired_total|int }}</strong> active rules, while <strong>{{ computed_fired }}</strong> catalog cards are flagged <code>is_fired = true</code>.
+        {% endif %}
+        {% if has_engine_mismatch %}
+            The engine returned <strong>{{ engine_fired_count }}</strong> fired rules, compared with <strong>{{ computed_fired }}</strong> matching catalog cards.
+        {% endif %}
+        Displaying counts matched directly to the rule cards below.
+    </div>
+</div>
+{% endif %}
+
+{% if has_result and result.warnings is defined and result.warnings %}
+<div class="alert-banner alert-warning" role="status">
+    <div style="font-size:0.85rem;font-weight:600;">
+        {% if result.warnings|length == 1 %}
+            <span><strong>Clinical Notice:</strong> {{ result.warnings[0] }}</span>
+        {% else %}
+            <div style="margin-bottom:4px;"><strong>Clinical Notices:</strong></div>
+            <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:3px;font-weight:500;">
+                {% for w in result.warnings %}
+                <li>{{ w }}</li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+        {% if result.suggestions is defined and result.suggestions %}
+        <p class="rules-warning-suggestions">Recommendation: {{ result.suggestions|join(' · ') }}</p>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Active Health Summary -->
+{% set bench_count = 4 + (1 if has_bmr else 0) + (1 if has_tdee else 0) %}
+{% set bench_grid_class = 'is-cols-3' if bench_count == 6 else ('is-cols-4' if bench_count == 4 else 'is-cols-auto') %}
+
+<section class="card" aria-label="Calculated Health Profile Values">
+    <div class="rules-bench-head">
+        <div>
+            <div class="card-eyebrow">Profile Summary</div>
+            <h2 class="card-title" style="font-size:1rem;">Your Calculated Health Benchmarks</h2>
+        </div>
+        {% if has_effective_goal %}
+        <span class="pill pill-teal">Goal: {{ (result.effective_goal|string).replace('_', ' ') }}</span>
+        {% endif %}
+    </div>
+
+    <div class="rules-bench-grid {{ bench_grid_class }}">
+        <div class="rules-metric-tile">
+            <span class="stat-tile-label">Life Stage</span>
+            <strong class="rules-metric-val font-mono tabular-nums">{{ result.age_group if (has_result and result.age_group) else '—' }}</strong>
+            {% if has_profile_age %}<span class="rules-metric-sub font-mono">{{ profile.age }} yrs</span>{% endif %}
+        </div>
+
+        <div class="rules-metric-tile">
+            <span class="stat-tile-label">Asian BMI</span>
+            <strong class="rules-metric-val font-mono tabular-nums">{% if has_bmi %}{{ "%.1f"|format(result.bmi|float) }}{% else %}—{% endif %}</strong>
+            {% if has_result and result.bmi_category %}<span class="rules-metric-sub">{{ result.bmi_category }}</span>{% endif %}
+        </div>
+
+        <div class="rules-metric-tile">
+            <span class="stat-tile-label">Daily Calorie Goal</span>
+            <strong class="rules-metric-val font-mono tabular-nums">{% if has_target_cal %}{{ "{:,.0f}".format(result.target_calories|float) }} kcal{% else %}—{% endif %}</strong>
+            {% if has_result and result.calorie_level %}<span class="rules-metric-sub">{{ result.calorie_level }}</span>{% endif %}
+        </div>
+
+        <div class="rules-metric-tile">
+            <span class="stat-tile-label">Hydration Goal</span>
+            <strong class="rules-metric-val font-mono tabular-nums">{% if has_water_l %}{{ "%.2f"|format(targets.water_target_l|float) }} L/day{% else %}—{% endif %}</strong>
+            <span class="rules-metric-sub">Daily target</span>
+        </div>
+
+        {% if has_bmr %}
+        <div class="rules-metric-tile">
+            <span class="stat-tile-label">Basal Metabolic Rate (BMR)</span>
+            <strong class="rules-metric-val font-mono tabular-nums">{{ "{:,.0f}".format(result.bmr|float) }} kcal/day</strong>
+            <span class="rules-metric-sub">At rest</span>
+        </div>
+        {% endif %}
+
+        {% if has_tdee %}
+        <div class="rules-metric-tile">
+            <span class="stat-tile-label">Total Daily Energy (TDEE)</span>
+            <strong class="rules-metric-val font-mono tabular-nums">{{ "{:,.0f}".format(result.daily_calories|float) }} kcal/day</strong>
+            <span class="rules-metric-sub">With activity</span>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if has_diet_type or has_activity_level or has_conditions or has_allergies or has_sodium_limit %}
+    {% set cg_count = (1 if (has_diet_type or has_activity_level) else 0) + (1 if has_conditions else 0) + (1 if has_allergies else 0) + (1 if has_sodium_limit else 0) %}
+    {% set cg_grid_class = 'is-cols-4' if cg_count == 4 else 'is-cols-3' %}
+    <div class="rules-constraints-grid {{ cg_grid_class }}" aria-label="Active profile constraints">
+        {% if has_diet_type or has_activity_level %}
+        <div class="rules-constraint-group">
+            <span class="rules-constraint-label">Diet &amp; Activity</span>
+            <div class="rules-constraint-pills">
+                {% if has_diet_type %}
+                <span class="rules-tag"><span class="rules-tag-dot is-diet" aria-hidden="true"></span>{{ profile.diet_type }}</span>
+                {% endif %}
+                {% if has_activity_level %}
+                <span class="rules-tag"><span class="rules-tag-dot is-activity" aria-hidden="true"></span>{{ profile.activity_level }}</span>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if has_conditions %}
+        <div class="rules-constraint-group">
+            <span class="rules-constraint-label">Health Conditions</span>
+            <div class="rules-constraint-pills">
+                {% for cond in conditions %}
+                <span class="rules-tag"><span class="rules-tag-dot is-condition" aria-hidden="true"></span>{{ cond }}</span>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if has_allergies %}
+        <div class="rules-constraint-group">
+            <span class="rules-constraint-label">Allergens Excluded</span>
+            <div class="rules-constraint-pills">
+                {% for allergy in allergies %}
+                <span class="rules-tag"><span class="rules-tag-dot is-allergen" aria-hidden="true"></span>{{ allergy }}</span>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if has_sodium_limit %}
+        <div class="rules-constraint-group">
+            <span class="rules-constraint-label">Sodium Limit</span>
+            <div class="rules-constraint-pills">
+                <span class="rules-tag font-mono tabular-nums"><span class="rules-tag-dot is-sodium" aria-hidden="true"></span>&le; {{ "{:,.0f}".format(targets.sodium_limit_mg|float) }} mg/day</span>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+</section>
+
+<!-- Filter Toolbar & Grouped Rules -->
+<section style="display:flex;flex-direction:column;gap:16px;" aria-label="Rule Audit Catalog">
+    <div class="card rules-toolbar-card">
+        <h2 style="margin:0;font-size:1.05rem;font-weight:800;">
+            All {{ total_rules_count }} Personalization Rule{{ 's' if total_rules_count != 1 else '' }}
+            {% if grouped_rules %}(Layers {{ grouped_rules[0].grouper }}&ndash;{{ grouped_rules[-1].grouper }}){% endif %}
+        </h2>
+
+        <div class="rules-toolbar-controls">
+            <input type="search" id="rule-search-input" class="field-input rules-search-input"
+                placeholder="Search keyword (e.g. Diabetes, Nut, Senior)..."
+                aria-label="Search rules by keyword">
+
+            <select id="rule-layer-filter" aria-label="Filter by rule layer" class="field-select" style="width:auto;padding:7px 12px;font-size:0.82rem;">
+                <option value="all">All Layers{% if grouped_rules %} ({{ grouped_rules|length }}){% endif %}</option>
+                {% for layer_num, _ in grouped_rules %}
+                <option value="{{ layer_num }}">{{ layer_short_titles.get(layer_num, 'Layer ' ~ layer_num) }}</option>
+                {% endfor %}
+            </select>
+
+            <div class="tab-group" role="group" aria-label="Filter rules by activation status">
+                <button type="button" data-rule-status-filter="all" class="tab-btn active">All ({{ total_rules_count }})</button>
+                <button type="button" data-rule-status-filter="fired" class="tab-btn">Active for You ({{ active_fired_count }})</button>
+                <button type="button" data-rule-status-filter="inactive" class="tab-btn">Not Triggered ({{ inactive_count }})</button>
+            </div>
+        </div>
+    </div>
+
+    {% for layer_num, group_rules in grouped_rules %}
+    {% set layer_active = group_rules|selectattr('is_fired')|list|length %}
+    <div class="rule-layer-group" data-layer="{{ layer_num }}" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="rules-layer-header">
+            <h3 style="margin:0;font-size:0.95rem;font-weight:800;color:var(--emerald);">{{ layer_titles.get(layer_num, 'Layer ' ~ layer_num) }}</h3>
+            <span class="pill {{ 'pill-emerald' if layer_active > 0 else 'pill-slate' }} font-mono tabular-nums">{{ layer_active }} / {{ group_rules|length }} active</span>
+        </div>
+
+        <div class="grid-2">
+            {% for rule in group_rules %}
+            <article class="card rule-card {{ 'is-fired' if rule.is_fired else 'is-inactive' }}" data-fired="{{ 'true' if rule.is_fired else 'false' }}">
+                <div class="rule-card-head">
+                    <div style="min-width:0;">
+                        {% if rule.rule_code %}
+                        <span class="font-mono" style="font-size:0.76rem;font-weight:800;color:var(--emerald);">{{ rule.rule_code }}</span>
+                        {% endif %}
+                        <h4 style="margin:3px 0 0;font-size:0.94rem;font-weight:700;color:var(--text, #0f172a);">{{ rule.rule_name }}</h4>
+                    </div>
+                    {% if rule.is_fired %}
+                    <span class="pill pill-emerald" style="flex-shrink:0;">Applied to You</span>
+                    {% else %}
+                    <span class="pill pill-slate" style="flex-shrink:0;">{{ 'Not triggered' if rule.is_active else 'Disabled' }}</span>
+                    {% endif %}
+                </div>
+
+                <div class="rule-logic-stack">
+                    <div class="rule-logic-box">
+                        <strong class="font-mono" style="color:var(--teal);">IF</strong>
+                        <code>{{ rule.if_condition if rule.if_condition else 'Not specified' }}</code>
+                    </div>
+                    <div class="rule-logic-box">
+                        <strong class="font-mono" style="color:var(--emerald);">THEN</strong>
+                        <span>{{ rule.then_action if rule.then_action else 'Not specified' }}</span>
+                    </div>
+                </div>
+
+                {% if rule.audit_explanation %}
+                <p class="rule-explanation">{{ rule.audit_explanation }}</p>
+                {% endif %}
+            </article>
+            {% endfor %}
+        </div>
+    </div>
+    {% else %}
+    <div class="card rules-empty-state">
+        <h3 style="margin:0 0 6px;font-size:1rem;">No rules loaded for display</h3>
+        <p style="margin:0 0 14px;font-size:0.84rem;color:var(--text-subtle);">The rule catalog returned no entries from the engine or database. Refresh after checking your profile setup.</p>
+        <a href="{{ url_for('main.profile') }}" class="btn btn-primary btn-sm">Review Health Profile</a>
+    </div>
+    {% endfor %}
+</section>
+
+<script>
+  document.querySelectorAll(".progress-fill[data-progress-pct]").forEach(function (el) {
+    el.style.width = el.getAttribute("data-progress-pct") + "%";
+  });
+</script>
+{% endblock %}

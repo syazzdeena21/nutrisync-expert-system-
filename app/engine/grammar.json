@@ -1,0 +1,307 @@
+{
+  "R01": [
+    1,
+    "Age >= 18",
+    "Access = Granted"
+  ],
+  "R02": [
+    1,
+    "Age < 18",
+    "Access = Denied"
+  ],
+  "R03": [
+    2,
+    "Age >= {n} AND Age <= {n}",
+    "Age_Group = Young Adult"
+  ],
+  "R04": [
+    2,
+    "Age >= {n} AND Age <= {n}",
+    "Age_Group = Adult"
+  ],
+  "R05": [
+    2,
+    "Age >= {n}",
+    "Age_Group = Senior"
+  ],
+  "R06": [
+    2,
+    "Weight and Height are entered",
+    "BMI = Weight_kg / (Height_m ^ 2)"
+  ],
+  "R07": [
+    2,
+    "BMI < {n}",
+    "BMI_Category = Underweight"
+  ],
+  "R08": [
+    2,
+    "{n} <= BMI <= {n}",
+    "BMI_Category = Normal"
+  ],
+  "R09": [
+    2,
+    "{n} <= BMI <= {n}",
+    "BMI_Category = Overweight"
+  ],
+  "R10": [
+    2,
+    "BMI >= {n}",
+    "BMI_Category = Obesity"
+  ],
+  "R11": [
+    3,
+    "Activity_Level == Sedentary",
+    "Activity_Factor = {n}; Protein = {n}-{n} g/kg; Carbohydrate = {n}-{n} g/kg; Fat = {n}-{n} g/kg; Water = {n}-{n} mL/kg"
+  ],
+  "R12": [
+    3,
+    "Activity_Level == Lightly Active",
+    "Activity_Factor = {n}; Protein = {n}-{n} g/kg; Carbohydrate = {n}-{n} g/kg; Fat = {n}-{n} g/kg; Water = {n}-{n} mL/kg"
+  ],
+  "R13": [
+    3,
+    "Activity_Level == Moderately Active",
+    "Factor = {n}; Water = {n}-{n} mL/kg"
+  ],
+  "R14": [
+    3,
+    "Activity_Level == Very Active",
+    "Activity_Factor = {n}; Protein = {n}-{n} g/kg; Carbohydrate = {n}-{n} g/kg; Fat = {n}-{n} g/kg; Water = {n}-{n} mL/kg"
+  ],
+  "R15": [
+    3,
+    "Activity_Level == Athlete",
+    "Activity_Factor = {n}; Protein = {n}-{n} g/kg; Carbohydrate = {n}-{n}+ g/kg; Fat = {n}-{n} g/kg; Water = {n}-{n}+ mL/kg"
+  ],
+  "R16": [
+    4,
+    "Gender == Male",
+    "BMR = {n}*Weight_kg + {n}*Height_cm - {n}*Age + {n}"
+  ],
+  "R17": [
+    4,
+    "Gender == Female",
+    "BMR = {n}*Weight_kg + {n}*Height_cm - {n}*Age - {n}"
+  ],
+  "R18": [
+    4,
+    "BMR and Activity_Factor are known",
+    "Daily_Calories = BMR * Activity_Factor"
+  ],
+  "R19": [
+    4,
+    "Daily_Calories < {n}",
+    "Calorie_Level = Very Low"
+  ],
+  "R20": [
+    4,
+    "Daily_Calories >= {n} AND Daily_Calories < {n}",
+    "Calorie_Level = Low"
+  ],
+  "R21": [
+    4,
+    "Daily_Calories >= {n} AND Daily_Calories < {n}",
+    "Calorie_Level = Moderate"
+  ],
+  "R22": [
+    4,
+    "Daily_Calories >= {n} AND Daily_Calories < {n}",
+    "Calorie_Level = High"
+  ],
+  "R23": [
+    4,
+    "Daily_Calories >= {n}",
+    "Calorie_Level = Very High"
+  ],
+  "R24": [
+    4,
+    "Water_mL_per_kg and Weight known",
+    "Water_mL = mL_per_kg * Weight"
+  ],
+  "R25": [
+    5,
+    "Goal == Weight_Loss",
+    "Target_Calories = Daily_Calories - {n}"
+  ],
+  "R26": [
+    5,
+    "Goal == Weight_Gain",
+    "Target_Calories = Daily_Calories + {n}"
+  ],
+  "R27": [
+    5,
+    "Goal is not set",
+    "Target_Calories = Daily_Calories"
+  ],
+  "R28": [
+    5,
+    "Target_Calories < {n}",
+    "Target_Calories = {n}"
+  ],
+  "R29": [
+    5,
+    "Goal == Weight_Loss",
+    "Use upper bound of Protein AND lower bound of Carbohydrate"
+  ],
+  "R30": [
+    5,
+    "Goal == Weight_Gain",
+    "Use upper bound of Protein AND Carbohydrate"
+  ],
+  "R31": [
+    5,
+    "BMI_Category == Obesity AND Goal == Weight_Gain",
+    "Show a warning AND suggest Weight_Loss"
+  ],
+  "R32": [
+    5,
+    "BMI_Category == Underweight AND Goal == Weight_Loss",
+    "Show a warning AND suggest Weight_Gain"
+  ],
+  "R33": [
+    6,
+    "Diet_Type == Keto",
+    "Low carbohydrate, high fat; exclude grains, sugary foods and starchy foods"
+  ],
+  "R34": [
+    6,
+    "Diet_Type == Vegan",
+    "Exclude meat, seafood, eggs, dairy and honey"
+  ],
+  "R35": [
+    6,
+    "Diet_Type == High Protein",
+    "Use upper bound of Protein; prioritise lean meat, fish, eggs and legumes"
+  ],
+  "R36": [
+    6,
+    "Diet_Type == Balanced",
+    "Split ~{n}% Carbs / {n}% Protein / {n}% Fat"
+  ],
+  "R37": [
+    6,
+    "Diet_Type == Mediterranean",
+    "Prioritise fish, vegetables, whole grains, olive oil and legumes"
+  ],
+  "R38": [
+    6,
+    "Diet_Type == Vegetarian",
+    "Exclude meat and seafood; allow eggs and dairy"
+  ],
+  "R39": [
+    7,
+    "Chronic_Disease == Hypertension",
+    "Sodium < {n} mg/day; prioritize potassium"
+  ],
+  "R40": [
+    7,
+    "Chronic_Disease == Diabetes",
+    "Cap carbs at lower bound; high-fibre complex carbs"
+  ],
+  "R41": [
+    7,
+    "Chronic_Disease == Heart Disease",
+    "Exclude Keto, cap fat at lower bound of activity tier, limit saturated fat, exclude fried foods"
+  ],
+  "R42": [
+    7,
+    "(Chronic_Disease == Obesity OR BMI_Category == Obesity) AND Goal is not set",
+    "Goal = Weight_Loss; prioritise high-fibre, low-calorie foods"
+  ],
+  "R43": [
+    7,
+    "More than one Chronic_Disease selected",
+    "Apply all restrictions AND use the most restrictive limit"
+  ],
+  "R44": [
+    8,
+    "Allergy == Nut Allergy",
+    "Exclude all tree nuts, peanuts, nut oils and nut butters"
+  ],
+  "R45": [
+    8,
+    "Allergy == Seed Allergy",
+    "Exclude sesame, sunflower, pumpkin, chia and flax seeds, tahini and sesame oil"
+  ],
+  "R46": [
+    8,
+    "Allergy == Seafood Allergy",
+    "Exclude fish, shellfish, crustaceans, marine omega-3 supplements and seafood sauces (fish sauce, oyster sauce, belacan, budu)"
+  ],
+  "R47": [
+    8,
+    "Allergy == Pepper Allergy",
+    "Exclude bell peppers, chilli, cayenne, paprika, black pepper, sambal and chilli paste"
+  ],
+  "R48": [
+    8,
+    "Allergy == Gluten Allergy",
+    "Exclude wheat, barley, rye and standard oats; substitute rice, quinoa or gluten-free grains"
+  ],
+  "R49": [
+    8,
+    "Allergy == Lactose Intolerance",
+    "Exclude cow milk, soft cheeses, cream and whey concentrate; substitute lactose-free dairy, soy or plant alternatives"
+  ],
+  "R50": [
+    8,
+    "Allergy == Alpha-gal Syndrome",
+    "Exclude mammalian meat (beef, pork, lamb, venison), gelatin and lard; allow poultry, fish if no seafood allergy and plant proteins; caution high-fat dairy"
+  ],
+  "R51": [
+    9,
+    "Chronic_Disease == Diabetes AND Diet_Type == Keto",
+    "Warn user to consult a doctor"
+  ],
+  "R52": [
+    9,
+    "Chronic_Disease == Hypertension AND Diet_Type == Keto",
+    "Warn and suggest Balanced or Mediterranean"
+  ],
+  "R53": [
+    9,
+    "Diet_Type == Vegan AND (Allergy == Nut Allergy OR Allergy == Seed Allergy)",
+    "Use legumes, tofu and tempeh as main protein sources"
+  ],
+  "R54": [
+    9,
+    "Diet_Type == Vegetarian AND Allergy == Lactose Intolerance",
+    "Use eggs, soy and lactose-free dairy as protein sources"
+  ],
+  "R55": [
+    9,
+    "Diet_Type == High Protein AND Allergy == Alpha-gal Syndrome",
+    "Use poultry, eggs and plant protein only"
+  ],
+  "R56": [
+    9,
+    "Age_Group == Senior",
+    "Upper protein; soft easy-to-digest meals"
+  ],
+  "R57": [
+    10,
+    "Targets and restrictions resolved",
+    "Generate Breakfast, Lunch, Dinner"
+  ],
+  "R58": [
+    10,
+    "Meal plan generated",
+    "Breakfast {n}%, Lunch {n}%, Dinner {n}%"
+  ],
+  "R59": [
+    10,
+    "User views a recommended food",
+    "Display calories, carbohydrates, protein and fat"
+  ],
+  "R60": [
+    10,
+    "No meal satisfies all constraints",
+    "Display \"No suitable meal found, please consult a dietitian\""
+  ],
+  "R61": [
+    10,
+    "Plan displayed",
+    "Show non-medical-diagnosis disclaimer"
+  ]
+}

@@ -1,0 +1,545 @@
+{% extends "_shell.html" %}
+
+{% block title %}NutriSync — Personalized Daily Meal Plan{% endblock %}
+
+{% block page_content %}
+{% set targets = result.nutrient_targets %}
+{% if result.target_calories is not none %}
+    {% set cal_target = result.target_calories|float %}
+{% elif active_plan and active_plan.daily_calorie_target is not none %}
+    {% set cal_target = active_plan.daily_calorie_target|float %}
+{% else %}
+    {% set cal_target = 0.0 %}
+{% endif %}
+
+{% set sodium_limit = (targets.sodium_limit_mg|float) if targets and targets.sodium_limit_mg is not none else none %}
+{% set carbs_target = (targets.carbs_target_g|float) if targets and targets.carbs_target_g is not none else 0.0 %}
+{% set protein_target = (targets.protein_target_g|float) if targets and targets.protein_target_g is not none else 0.0 %}
+{% set fat_target = (targets.fat_target_g|float) if targets and targets.fat_target_g is not none else 0.0 %}
+
+{% set planned_cal = (planned_totals.calories if planned_totals and planned_totals.calories is not none else 0)|float %}
+{% set planned_carbs = (planned_totals.carbs_g if planned_totals and planned_totals.carbs_g is not none else 0)|float %}
+{% set planned_protein = (planned_totals.protein_g if planned_totals and planned_totals.protein_g is not none else 0)|float %}
+{% set planned_fat = (planned_totals.fat_g if planned_totals and planned_totals.fat_g is not none else 0)|float %}
+
+{% set active_plan_date_iso = (active_plan.plan_date|string)[:10] if active_plan and active_plan.plan_date else '' %}
+{% set calendar_href = url_for('main.calendar', date=active_plan_date_iso) if active_plan_date_iso else url_for('main.calendar') %}
+{% set done_count = completed_count|default(0)|int %}
+{% set slot_count = plan_slots|length %}
+
+{% set allocations = result.meal_plan.slots %}
+{% set split_ns = namespace(
+    breakfast_pct=allocations.breakfast.share_pct, breakfast_kcal=allocations.breakfast.target_calories,
+    lunch_pct=allocations.lunch.share_pct, lunch_kcal=allocations.lunch.target_calories,
+    dinner_pct=allocations.dinner.share_pct, dinner_kcal=allocations.dinner.target_calories
+) %}
+
+{% set carbs_bar_pct = [100, ((planned_carbs / carbs_target) * 100)|round|int]|min if carbs_target > 0 else 0 %}
+{% set protein_bar_pct = [100, ((planned_protein / protein_target) * 100)|round|int]|min if protein_target > 0 else 0 %}
+{% set fat_bar_pct = [100, ((planned_fat / fat_target) * 100)|round|int]|min if fat_target > 0 else 0 %}
+{% set calories_bar_pct = [100, ((planned_cal / cal_target) * 100)|round|int]|min if cal_target > 0 else 0 %}
+
+<style>
+  [data-meal-change]:disabled {opacity:.48; cursor:not-allowed; transform:none;}
+  [data-lock-note] {font-size:.8rem; color:var(--text-subtle); margin:4px 0;}
+  [data-lock-note][hidden] {display:none;}
+
+  [data-illustrative-badge][hidden],
+  [data-meal-halal][hidden],
+  [data-meal-method][hidden],
+  [data-meal-prep][hidden],
+  [data-meal-desc][hidden] {
+    display: none !important;
+  }
+
+  .energy-split-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 18px;
+  }
+
+  .energy-split-title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .energy-split-date-tag {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--emerald);
+    background: var(--emerald-soft);
+    border: 1px solid var(--emerald-border);
+    padding: 3px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .energy-split-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .meal-top-badges {
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .meal-top-badges-right {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .meal-badge-illustrative {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.67rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: #92400e;
+    background: rgba(254, 243, 199, 0.96);
+    border: 1px solid rgba(245, 158, 11, 0.5);
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  [data-meal-card] img.meal-photo[src$="meal_placeholder.svg"] {
+    object-fit: contain;
+    background: #f1f5f9;
+    padding: 20px;
+  }
+
+  .meal-card-empty {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid #fecdd3;
+    border-radius: 16px;
+    background: #ffffff;
+  }
+
+  .meal-card-empty .meal-photo-wrap {
+    background: #f1f5f9;
+  }
+
+  .meal-card-empty-body {
+    padding: 20px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex: 1;
+  }
+
+  .meal-status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--bg-page);
+    border: 1px solid var(--border);
+  }
+
+  .meal-status-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .meal-status-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-subtle);
+  }
+
+  .meal-status-date {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+  }
+
+  .meal-sub-macros {
+    margin: 6px 0 0;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+  }
+
+  .meal-warning-suggestions {
+    margin: 4px 0 0;
+    font-size: 0.8rem;
+    opacity: 0.92;
+  }
+</style>
+
+<!-- Energy Distribution Summary Banner -->
+<section class="energy-split-banner" role="status" aria-label="Balanced Daily Energy Split">
+    <div class="energy-split-main">
+        <div class="energy-split-header">
+            <div class="energy-split-title-group">
+                <h2 class="energy-split-title">
+                    <svg class="icon-svg energy-split-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/>
+                        <path d="M7 2v20"/>
+                        <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>
+                    </svg>
+                    <span>Balanced Daily Energy Split</span>
+                </h2>
+                <span class="energy-split-date-tag font-mono">{{ active_plan_date_iso if active_plan_date_iso else 'No Active Plan Date' }}</span>
+                {% if slot_count > 0 %}
+                <span id="meal-plan-completed-pill" class="pill pill-teal font-mono tabular-nums">{{ done_count }}/{{ slot_count }} Completed</span>
+                {% endif %}
+            </div>
+            <p class="energy-split-meta tabular-nums">
+                Daily Target <strong>{{ "%.0f"|format(cal_target) }} kcal</strong>
+                {% if sodium_limit is not none and sodium_limit > 0 %}
+                <span class="energy-split-dot" aria-hidden="true">&middot;</span>
+                Sodium kept under <strong>{{ "%.0f"|format(sodium_limit) }} mg</strong>
+                {% endif %}
+            </p>
+        </div>
+
+        <div class="energy-split-meals tabular-nums">
+            <div class="energy-split-item">
+                <svg class="icon-svg-sm energy-split-meal-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M17 8h1a4 4 0 1 1 0 8h-1"/>
+                    <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/>
+                    <line x1="6" y1="2" x2="6" y2="4"/>
+                    <line x1="10" y1="2" x2="10" y2="4"/>
+                    <line x1="14" y1="2" x2="14" y2="4"/>
+                </svg>
+                <span>Breakfast</span>
+                <span class="energy-split-pct">{{ split_ns.breakfast_pct }}%</span>
+                <span class="energy-split-kcal font-mono">~{{ "%.0f"|format(split_ns.breakfast_kcal) }} kcal</span>
+            </div>
+
+            <span class="energy-split-divider" aria-hidden="true"></span>
+
+            <div class="energy-split-item">
+                <svg class="icon-svg-sm energy-split-meal-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4"/>
+                    <path d="M12 2v2"/>
+                    <path d="M12 20v2"/>
+                    <path d="m4.93 4.93 1.41 1.41"/>
+                    <path d="m17.66 17.66 1.41 1.41"/>
+                    <path d="M2 12h2"/>
+                    <path d="M20 12h2"/>
+                    <path d="m6.34 17.66-1.41 1.41"/>
+                    <path d="m19.07 4.93-1.41 1.41"/>
+                </svg>
+                <span>Lunch</span>
+                <span class="energy-split-pct">{{ split_ns.lunch_pct }}%</span>
+                <span class="energy-split-kcal font-mono">~{{ "%.0f"|format(split_ns.lunch_kcal) }} kcal</span>
+            </div>
+
+            <span class="energy-split-divider" aria-hidden="true"></span>
+
+            <div class="energy-split-item">
+                <svg class="icon-svg-sm energy-split-meal-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+                </svg>
+                <span>Dinner</span>
+                <span class="energy-split-pct">{{ split_ns.dinner_pct }}%</span>
+                <span class="energy-split-kcal font-mono">~{{ "%.0f"|format(split_ns.dinner_kcal) }} kcal</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="energy-split-actions">
+        <a href="{{ calendar_href }}" class="btn btn-secondary btn-sm">View History &rarr;</a>
+        <a href="{{ url_for('main.rules') }}" class="btn btn-primary btn-sm energy-split-btn">How This Was Built &rarr;</a>
+    </div>
+</section>
+
+{% if result.warnings is defined and result.warnings %}
+{% for w in result.warnings %}
+<div class="alert-banner alert-critical" role="alert">
+    <div>
+        <span style="font-size:0.86rem;"><strong>Health Notice:</strong> {{ w }}</span>
+        {% if loop.last and result.suggestions is defined and result.suggestions %}
+        <p class="meal-warning-suggestions">Recommendation: {{ result.suggestions|join(' · ') }}</p>
+        {% endif %}
+    </div>
+</div>
+{% endfor %}
+{% endif %}
+
+<!-- 4 Daily Macronutrient Cards -->
+{% if targets %}
+<div class="grid-4" id="meal-macro-summary"
+    data-carbs-target="{{ carbs_target if carbs_target > 0 else 1 }}"
+    data-protein-target="{{ protein_target if protein_target > 0 else 1 }}"
+    data-fat-target="{{ fat_target if fat_target > 0 else 1 }}"
+    data-maintenance="{{ result.daily_calories or 0 }}" data-calories-target="{{ cal_target if cal_target > 0 else 1 }}">
+    <div class="card">
+        <div class="stat-tile-label">Carbohydrates</div>
+        <div class="font-mono tabular-nums" style="font-size:1.25rem;font-weight:800;margin-top:4px;">
+            <span id="macro-carbs-val">{{ "%.1f"|format(planned_carbs) }}</span> g <span style="font-size:0.78rem;font-weight:500;color:var(--text-muted);">/ {{ "%.0f"|format(carbs_target) }} g</span>
+        </div>
+        <div class="progress-track" style="margin-top:10px;">
+            <div id="macro-carbs-bar" class="progress-fill" data-progress-pct="{{ carbs_bar_pct }}" style="background:#6366F1;"></div>        </div>
+    </div>
+    <div class="card">
+        <div class="stat-tile-label">Protein</div>
+        <div class="font-mono tabular-nums" style="font-size:1.25rem;font-weight:800;margin-top:4px;">
+            <span id="macro-protein-val">{{ "%.1f"|format(planned_protein) }}</span> g <span style="font-size:0.78rem;font-weight:500;color:var(--text-muted);">/ {{ "%.0f"|format(protein_target) }} g</span>
+        </div>
+        <div class="progress-track" style="margin-top:10px;">
+            <div id="macro-protein-bar" class="progress-fill" data-progress-pct="{{ protein_bar_pct }}" style="background:#10B981;"></div>        </div>
+    </div>
+    <div class="card">
+        <div class="stat-tile-label">Healthy Fats</div>
+        <div class="font-mono tabular-nums" style="font-size:1.25rem;font-weight:800;margin-top:4px;">
+            <span id="macro-fat-val">{{ "%.1f"|format(planned_fat) }}</span> g <span style="font-size:0.78rem;font-weight:500;color:var(--text-muted);">/ {{ "%.0f"|format(fat_target) }} g</span>
+        </div>
+        <div class="progress-track" style="margin-top:10px;">
+            <div id="macro-fat-bar" class="progress-fill" data-progress-pct="{{ fat_bar_pct }}" style="background:#F59E0B;"></div>        </div>
+    </div>
+    <div class="card">
+        <div class="stat-tile-label">Total Meal Energy</div>
+        <div class="font-mono tabular-nums" style="font-size:1.25rem;font-weight:800;margin-top:4px;">
+            <span id="macro-calories-val">{{ "%.0f"|format(planned_cal) }}</span> kcal <span style="font-size:0.78rem;font-weight:500;color:var(--text-muted);">/ {{ "%.0f"|format(cal_target) }}</span>
+        </div>
+        <div class="progress-track" style="margin-top:10px;">
+            <div id="macro-calories-bar" class="progress-fill" data-progress-pct="{{ calories_bar_pct }}" style="background:var(--emerald);"></div>        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if cal_target > 0 %}
+{% set policy = result.active_constraints.get("calorie_policy") %}
+{% if policy %}
+<div style="font-size:.92rem;margin-bottom:6px">
+  Daily range {{ policy.percentages[0] }}–{{ policy.percentages[1] }}% ·
+  {{ policy.lower|round(2) }}–{{ policy.upper|round(2) }} kcal ·
+  <strong id="range-status" role="status">{{ planned_totals.range_status }}</strong>
+</div>
+{% endif %}
+<p id="meal-target-gap" role="status" style="font-size:.88rem;margin:0 0 16px;color:var(--text-subtle)">
+{% set gap = (planned_cal|round|int) - (cal_target|round|int) %}
+{% if gap > 0 %}Planned meals are {{ gap }} kcal above target.{% elif gap < 0 %}Planned meals are {{ -gap }} kcal below target.{% else %}Planned meals match the calorie target.{% endif %}
+</p>
+{% if result.daily_calories %}
+{% set balance = (planned_cal - result.daily_calories)|round|int %}
+<p style="font-size:.88rem;margin:-10px 0 16px;color:var(--text-subtle)">
+Maintenance <strong>{{ "%.0f"|format(result.daily_calories) }} kcal</strong> &middot;
+<span id="maintenance-gap">{% if balance > 0 %}{{ balance }} kcal above maintenance{% elif balance < 0 %}{{ -balance }} kcal below maintenance{% else %}At maintenance{% endif %}</span>
+</p>
+{% endif %}
+{% endif %}
+<!-- 3-Column Meal Cards (Breakfast, Lunch, Dinner) -->
+<div class="grid-3">
+    {% for slot in plan_slots %}
+    {% set slot_target_cal = (slot.target_calories or 0)|float %}
+    {% set completed_date_str = slot.completed_at|meal_time_myt if slot.is_completed and slot.completed_at else '' %}
+    {% if slot.food %}
+    {% set food = slot.food %}
+    {% set food_img_url = food.resolved_image_url if food.resolved_image_url else '/static/images/meal_placeholder.svg' %}
+    {% set food_is_illustrative = (food.is_illustrative_image if food.is_illustrative_image is defined else (not food.resolved_image_url)) %}
+    <article
+        class="meal-card"
+        data-meal-card="{{ slot.meal_item_id }}"
+        data-meal-row
+        data-slot-key="{{ slot.slot_key }}"
+        data-meal-item-id="{{ slot.meal_item_id }}"
+    >
+        <div class="meal-photo-wrap">
+            <img
+                src="{{ food_img_url }}"
+                alt="{{ food.food_name }}"
+                class="meal-photo"
+                loading="lazy"
+                data-meal-img
+                data-fallback-src="/static/images/meal_placeholder.svg"
+                {% if food_is_illustrative %}data-illustrative="true"{% endif %}
+            >
+            <div class="meal-photo-overlay"></div>
+            <div class="meal-top-badges">
+                <span class="meal-badge-dark font-mono tabular-nums">{{ slot.meal_type }} &middot; {{ slot.share_pct }}% (~{{ "%.0f"|format(slot_target_cal) }} kcal)</span>
+                <div class="meal-top-badges-right">
+                    <span class="meal-badge-halal" data-meal-halal {% if not food.halal_status %}hidden{% endif %}>{{ food.halal_status or '' }}</span>
+                    <span
+                        class="meal-badge-illustrative"
+                        data-illustrative-badge
+                        {% if not food_is_illustrative %}hidden{% endif %}
+                    >Illustrative</span>
+                </div>
+            </div>
+            <div class="meal-bottom-meta">
+                <span data-meal-method {% if not food.cooking_method %}hidden{% endif %}>{{ food.cooking_method or '' }}</span>
+                <span class="font-mono" data-meal-prep {% if not food.preparation_minutes %}hidden{% endif %}>{% if food.preparation_minutes %}{{ food.preparation_minutes }} min prep{% endif %}</span>
+            </div>
+        </div>
+
+        <div class="meal-body">
+            <div>
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+                    <h3 style="margin:0;font-size:1.05rem;font-weight:800;line-height:1.3;" data-meal-name>{{ food.food_name }}</h3>
+                    <span class="font-mono tabular-nums" style="font-size:0.9rem;font-weight:800;color:var(--emerald);white-space:nowrap;" data-meal-kcal>{{ "%.0f"|format((food.calories_kcal or 0)|float) }} kcal</span>
+                </div>
+
+                <div data-portion-label style="margin-top:6px;font-size:.85rem;font-weight:600">{{ food.portion_label }}</div>
+                <p style="margin:6px 0 0;font-size:0.84rem;color:var(--text-subtle);" data-meal-desc {% if not food.description %}hidden{% endif %}>{{ food.description or '' }}</p>
+
+                <div data-meal-caution class="alert-banner alert-warning {% if not slot.cautions %}hidden{% endif %}" style="margin-top:10px;padding:8px 12px;font-size:0.78rem;">
+                    {{ slot.cautions[0] if slot.cautions else '' }}
+                </div>
+
+                <div class="macro-chips" style="margin-top:12px;" data-meal-chips>
+                    <div class="macro-chip" style="background:#EEF2FF;color:#4F46E5;">Carbs {{ "%.1f"|format(food.carbohydrates_g|float) if food.carbohydrates_g is not none else '—' }}g</div>
+                    <div class="macro-chip" style="background:var(--emerald-soft);color:var(--emerald);">Protein {{ "%.1f"|format(food.protein_g|float) if food.protein_g is not none else '—' }}g</div>
+                    <div class="macro-chip" style="background:#FEF3C7;color:#B45309;">Fat {{ "%.1f"|format(food.fat_g|float) if food.fat_g is not none else '—' }}g</div>
+                    <div class="macro-chip" style="background:var(--bg-subtle);color:var(--text-subtle);">Na {% if food.nutrients_unverified or 'sodium_mg' in food.missing_nutrients or food.sodium_mg is none %}N/A{% else %}{{ "%.0f"|format(food.sodium_mg|float) }}mg{% endif %}</div>
+                    <div class="macro-chip" style="background:var(--bg-subtle);color:var(--text-subtle);">K {% if food.nutrients_unverified or 'potassium_mg' in food.missing_nutrients or food.potassium_mg is none %}N/A{% else %}{{ "%.0f"|format(food.potassium_mg|float) }}mg{% endif %}</div>
+                    <div class="macro-chip" style="background:var(--bg-subtle);color:var(--text-subtle);">Fibre {% if food.nutrients_unverified or 'fibre_g' in food.missing_nutrients or food.fibre_g is none %}N/A{% else %}{{ "%.1f"|format(food.fibre_g|float) }}g{% endif %}</div>
+                </div>
+
+                <div style="margin-top:12px;">
+                    <div style="font-size:0.8rem;font-weight:700;margin-bottom:3px;">Ingredients</div>
+                    <p style="margin:0;font-size:0.82rem;color:var(--text-subtle);" data-meal-ingredients>{% if food.ingredients is iterable and food.ingredients is not string and food.ingredients is not mapping %}{{ food.ingredients | join(' · ') }}{% elif food.ingredients %}{{ food.ingredients }}{% else %}Not specified in database{% endif %}</p>
+                </div>
+            </div>
+
+            <div style="padding-top:12px;border-top:1px solid var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
+                <details style="background:var(--emerald-soft);border:1px solid var(--emerald-border);border-radius:10px;padding:8px 12px;">
+                    <summary style="font-size:0.8rem;font-weight:700;color:var(--emerald);cursor:pointer;">Why this meal fits your profile</summary>
+                    <p style="margin:6px 0 0;font-size:0.8rem;color:var(--text-subtle);">
+                        Tailored to your {{ profile.diet_type or 'current' }} preference, matched to your ~{{ "%.0f"|format(slot_target_cal) }} kcal {{ slot.meal_type|lower }} budget, and screened against your health conditions and allergies.
+                    </p>
+                </details>
+
+                <div class="grid-2" style="gap:8px;">
+                    <div data-meal-swap-trigger>
+                    {% if slot.substitutes %}
+                    <button data-meal-change {% if slot.is_completed %}disabled{% endif %} type="button" data-open-modal="sub-modal-{{ slot.meal_item_id }}" class="btn btn-primary btn-sm" style="width:100%;">
+                        Healthy Swaps ({{ slot.substitutes|length }})
+                    </button>
+                    {% else %}
+                    <span class="btn btn-secondary btn-sm" style="width:100%;opacity:0.65;cursor:default;">Best Match Active</span>
+                    {% endif %}
+                    </div>
+
+                    <form action="{{ url_for('main.cycle_meal_item', meal_item_id=slot.meal_item_id) }}" method="post" data-async-meal-cycle data-meal-item-id="{{ slot.meal_item_id }}">
+                        <input type="hidden" name="slot_key" value="{{ slot.slot_key }}">
+                        <input type="hidden" name="current_food_id" value="{{ food.food_id }}" data-current-food-input>
+                        <button data-meal-change {% if slot.is_completed %}disabled{% endif %} type="submit" class="btn btn-secondary btn-sm" style="width:100%;">Try Another Dish</button>
+                    </form>
+                </div>
+
+                {% if slot.meal_item_id is not none %}
+                <p data-lock-note {% if not slot.is_completed %}hidden{% endif %}>Unmark Completed to change this dish.</p>
+                <div class="meal-status-row">
+                    <div class="meal-status-meta">
+                        <span class="meal-status-label">Daily Completion</span>
+                        <span class="meal-status-date font-mono" data-meal-logged-date>{% if completed_date_str %}Logged {{ completed_date_str }}{% else %}Not completed yet{% endif %}</span>
+                    </div>
+                    <form action="{{ url_for('main.toggle_meal_item', meal_item_id=slot.meal_item_id) }}" method="post" data-async-meal-toggle data-meal-item-id="{{ slot.meal_item_id }}">
+                        <input type="hidden" name="is_completed" value="{{ 'true' if slot.is_completed else 'false' }}">
+                        <input type="hidden" name="return_to" value="meal_plan">
+                        <button type="submit" aria-pressed="{{ 'true' if slot.is_completed else 'false' }}" class="btn btn-sm {{ 'btn-primary' if slot.is_completed else 'btn-secondary' }}">
+                            {% if slot.is_completed %}&#10003; Completed{% else %}Mark Done{% endif %}
+                        </button>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </article>
+
+    <div id="sub-modal-{{ slot.meal_item_id }}" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Healthy Meal Alternatives">
+        <div class="modal-card">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:12px;border-bottom:1px solid var(--border);">
+                <div>
+                    <div class="card-eyebrow">Smart Alternatives &middot; {{ slot.meal_type }}</div>
+                    <h2 style="margin:2px 0 0;font-size:1.1rem;font-weight:800;">Choose a Healthier Swap</h2>
+                </div>
+                <button type="button" data-close-modal style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--text-muted);" aria-label="Close modal">&times;</button>
+            </div>
+
+            <div data-modal-sub-list style="margin-top:14px;display:flex;flex-direction:column;gap:12px;">
+                {% for sub in slot.substitutes %}
+                <div style="padding:14px;border-radius:12px;background:var(--bg-page);border:1px solid var(--border);">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                        <div>
+                            <div style="font-size:0.78rem;color:var(--text-muted);">Current: <strong>{{ sub.original_food_name }}</strong></div>
+                            <div style="font-size:0.95rem;font-weight:800;color:var(--emerald);">&rarr; {{ sub.alternative_name }}</div>
+                        </div>
+                        {% if sub.calorie_difference is not none %}
+                        <span class="pill pill-emerald font-mono">{{ "%+.0f"|format(sub.calorie_difference|float) }} kcal</span>
+                        {% endif %}
+                    </div>
+                    {% if sub.alternative_food %}
+                    <div class="meal-sub-macros font-mono tabular-nums">
+                        {% if sub.alternative_food.calories_kcal is not none %}{{ "%.0f"|format(sub.alternative_food.calories_kcal|float) }} kcal{% endif %}
+                        {% if sub.alternative_food.carbohydrates_g is not none %} &middot; C {{ "%.1f"|format(sub.alternative_food.carbohydrates_g|float) }}g{% endif %}
+                        {% if sub.alternative_food.protein_g is not none %} &middot; P {{ "%.1f"|format(sub.alternative_food.protein_g|float) }}g{% endif %}
+                        {% if sub.alternative_food.fat_g is not none %} &middot; F {{ "%.1f"|format(sub.alternative_food.fat_g|float) }}g{% endif %}
+                    </div>
+                    {% endif %}
+                    {% if sub.description %}
+                    <p style="margin:8px 0;font-size:0.82rem;color:var(--text-subtle);">{{ sub.description }}</p>
+                    {% endif %}
+                    {% if sub.alternative_food_id %}
+                    <form action="{{ url_for('main.swap_meal_item', meal_item_id=slot.meal_item_id) }}" method="post" data-async-meal-swap data-meal-item-id="{{ slot.meal_item_id }}" style="margin-top:8px;">
+                        <input type="hidden" name="alternative_food_id" value="{{ sub.alternative_food_id }}">
+                        <button data-meal-change {% if slot.is_completed %}disabled{% endif %} type="submit" class="btn btn-primary btn-sm">Switch to This Dish</button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    {% else %}
+    <article class="meal-card meal-card-empty" data-meal-card{% if slot.meal_item_id is not none %}="{{ slot.meal_item_id }}"{% endif %} data-slot-key="{{ slot.slot_key }}">
+        <div class="meal-photo-wrap">
+            <img
+                src="/static/images/meal_placeholder.svg"
+                alt="No suitable meal photo available"
+                class="meal-photo"
+                loading="lazy"
+                data-meal-img
+                data-fallback-src="/static/images/meal_placeholder.svg"
+            >
+            <div class="meal-top-badges">
+                <span class="meal-badge-dark font-mono tabular-nums">{{ slot.meal_type }} &middot; {{ slot.share_pct }}%</span>
+                <div class="meal-top-badges-right">
+                    <span class="meal-badge-illustrative" data-illustrative-badge hidden>Illustrative</span>
+                </div>
+            </div>
+        </div>
+        <div class="meal-card-empty-body">
+            <span class="pill pill-rose">{{ slot.meal_type }} Unavailable</span>
+            <h3 style="margin:4px 0 2px;font-size:1rem;">{{ slot.fallback_message or 'No suitable meal found, please consult a dietitian' }}</h3>
+            <p style="margin:0;font-size:0.82rem;color:var(--text-muted);">No dish in the database currently meets all combined dietary and allergy safeguards for {{ slot.slot_key }}.</p>
+        </div>
+    </article>
+    {% endif %}
+    {% else %}
+    <article class="card" style="grid-column:1 / -1;text-align:center;padding:28px;">
+        <h3 style="margin:0 0 6px;font-size:1.05rem;">No meal plan generated for today yet</h3>
+        <p style="margin:0 0 14px;font-size:0.86rem;color:var(--text-subtle);">Update or confirm your clinical profile to generate a personalized daily meal plan from Supabase.</p>
+        <a href="{{ url_for('main.profile') }}" class="btn btn-primary btn-sm">Generate Plan</a>
+    </article>
+    {% endfor %}
+</div>
+<script>
+  document.querySelectorAll(".progress-fill[data-progress-pct]").forEach(function (el) {
+    el.style.width = el.getAttribute("data-progress-pct") + "%";
+  });
+</script>
+{% endblock %}

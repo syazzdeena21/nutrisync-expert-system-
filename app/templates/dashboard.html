@@ -1,0 +1,829 @@
+{% extends "_shell.html" %}
+
+{% block page_content %}
+{% set targets = result.nutrient_targets %}
+{% set cal_target = (result.target_calories if result.target_calories is not none else 0)|float %}
+{% set carbs_target = (targets.carbs_target_g if targets and targets.carbs_target_g is not none else 0)|float %}
+{% set protein_target = (targets.protein_target_g if targets and targets.protein_target_g is not none else 0)|float %}
+{% set fat_target = (targets.fat_target_g if targets and targets.fat_target_g is not none else 0)|float %}
+
+{% set planned_cal = (planned_totals.calories if planned_totals and planned_totals.calories is not none else 0)|float %}
+{% set planned_carbs = (planned_totals.carbs_g if planned_totals and planned_totals.carbs_g is not none else 0)|float %}
+{% set planned_protein = (planned_totals.protein_g if planned_totals and planned_totals.protein_g is not none else 0)|float %}
+{% set planned_fat = (planned_totals.fat_g if planned_totals and planned_totals.fat_g is not none else 0)|float %}
+
+{# Dynamic SVG Donut Geometry (r=54, circumference=339.29) #}
+{% set c_kcal = carbs_target * 4.0 %}
+{% set p_kcal = protein_target * 4.0 %}
+{% set f_kcal = fat_target * 9.0 %}
+{% set total_macro_kcal = c_kcal + p_kcal + f_kcal %}
+
+{% set circ = 339.29 %}
+{% if total_macro_kcal > 0 %}
+    {% set c_pct = ((c_kcal / total_macro_kcal) * 100)|round|int %}
+    {% set p_pct = ((p_kcal / total_macro_kcal) * 100)|round|int %}
+    {% set f_pct = [0, 100 - c_pct - p_pct]|max %}
+    {% set c_len = ((c_kcal / total_macro_kcal) * circ)|round(2) %}
+    {% set p_len = ((p_kcal / total_macro_kcal) * circ)|round(2) %}
+    {% set f_len = ((f_kcal / total_macro_kcal) * circ)|round(2) %}
+{% else %}
+    {% set c_pct = 0 %}
+    {% set p_pct = 0 %}
+    {% set f_pct = 0 %}
+    {% set c_len = 0 %}
+    {% set p_len = 0 %}
+    {% set f_len = 0 %}
+{% endif %}
+{% set p_offset = (0 - c_len)|round(2) %}
+{% set f_offset = (0 - (c_len + p_len))|round(2) %}
+
+{# Planned vs. Target Progress Percentages #}
+{% set carbs_bar_pct = [100, ((planned_carbs / carbs_target) * 100)|round|int]|min if carbs_target > 0 else 0 %}
+{% set protein_bar_pct = [100, ((planned_protein / protein_target) * 100)|round|int]|min if protein_target > 0 else 0 %}
+{% set fat_bar_pct = [100, ((planned_fat / fat_target) * 100)|round|int]|min if fat_target > 0 else 0 %}
+{% set water_ml_int = (water_ml|default(0))|int %}
+{% set water_target_int = (water_target_ml|default(0))|int %}
+{% set water_remaining_ml = [0, water_target_int - water_ml_int]|max %}
+{% set water_init_height = [4, hydration_pct]|max %}
+
+{% set active_plan_date_iso = (active_plan.plan_date|string)[:10] if active_plan and active_plan.plan_date else '' %}
+
+{# Resolve Featured Meal from Active Supabase Plan Slots (Lunch > Breakfast > Dinner), Neutral Placeholder Otherwise #}
+{% set ns = namespace(
+    hero_has_food=false,
+    hero_img='/static/images/meal_placeholder.svg',
+    hero_is_illustrative=false,
+    hero_meal_name='No Suitable Meal Available',
+    hero_meal_kcal=none,
+    hero_slot_label="Today's Meal Protocol",
+    hero_slot_key='',
+    hero_meal_item_id=none,
+    hero_locked_lunch=false
+) %}
+{% for slot in plan_slots %}
+  {% if slot.food %}
+    {% set slot_img_url = slot.food.resolved_image_url if slot.food.resolved_image_url else '/static/images/meal_placeholder.svg' %}
+    {% set slot_is_illus = (slot.food.is_illustrative_image if slot.food.is_illustrative_image is defined else (not slot.food.resolved_image_url)) %}
+    {% set slot_halal_suffix = (' · ' ~ slot.food.halal_status) if slot.food.halal_status else '' %}
+    {% if slot.slot_key == 'lunch' or (not ns.hero_has_food and not ns.hero_locked_lunch) %}
+      {% set ns.hero_has_food = true %}
+      {% set ns.hero_img = slot_img_url %}
+      {% set ns.hero_is_illustrative = slot_is_illus %}
+      {% set ns.hero_meal_name = slot.food.food_name %}
+      {% set ns.hero_meal_kcal = (slot.food.calories_kcal|float|round|int) if slot.food.calories_kcal is not none else none %}
+      {% set ns.hero_slot_label = 'Featured ' ~ slot.meal_type ~ slot_halal_suffix %}
+      {% set ns.hero_slot_key = slot.slot_key %}
+      {% set ns.hero_meal_item_id = slot.meal_item_id %}
+      {% if slot.slot_key == 'lunch' %}
+        {% set ns.hero_locked_lunch = true %}
+      {% endif %}
+    {% endif %}
+  {% endif %}
+{% endfor %}
+
+{% set first_name = (user.full_name.split()[0] if user.full_name and user.full_name.split() else 'Member') %}
+{% set calendar_href = url_for('main.calendar', date=active_plan_date_iso) if active_plan_date_iso else url_for('main.calendar') %}
+
+<style>
+  [data-illustrative-badge][hidden] {
+    display: none !important;
+  }
+
+  .dash-hero-badge-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .dash-illustrative-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: #92400e;
+    background: rgba(254, 243, 199, 0.94);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .dash-meal-thumb-wrap {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .dash-meal-thumb-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: #92400e;
+    background: #fef3c7;
+    border: 1px solid #fcd34d;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
+  [data-meal-card] img[src$="meal_placeholder.svg"] {
+    object-fit: contain;
+    background: #f1f5f9;
+  }
+
+  .dash-hero-photo[src$="meal_placeholder.svg"] {
+    padding: 18px;
+  }
+
+  .dash-meal-thumb-placeholder {
+    border: 1px solid #e2e8f0;
+    padding: 3px;
+  }
+
+  .dash-meal-halal-tag {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: #047857;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    padding: 1px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .dash-warning-suggestions {
+    margin: 6px 0 0;
+    font-size: 0.8rem;
+    font-weight: 500;
+    opacity: 0.92;
+  }
+</style>
+
+<!-- Personalized Editorial Welcome Banner -->
+<section class="dash-welcome-banner" aria-label="Personalized Nutrition Summary">
+    <div class="dash-welcome-content">
+        <div class="dash-welcome-eyebrow">
+            <span class="pill pill-emerald">
+                <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                {{ profile.diet_type or 'Not Specified' }} Protocol
+            </span>
+            <span class="dash-date-tag font-mono">{{ active_plan_date_iso if active_plan_date_iso else 'No Active Plan Date' }}</span>
+        </div>
+
+        <h2 class="dash-welcome-title">Welcome back, {{ first_name }}.</h2>
+        <p class="dash-welcome-subtitle">
+            Your personalized daily nutrition budget is calibrated at
+            <strong class="tabular-nums" style="color:var(--emerald);">{{ "%.0f"|format(cal_target) }} kcal</strong>
+            for <strong>{{ (result.effective_goal or 'Maintenance').replace('_', ' ') }}</strong>
+            {% if profile.activity_level %}({{ profile.activity_level }}){% endif %}.
+        </p>
+
+        <div class="dash-welcome-tags">
+            {% if conditions %}
+                {% for cond in conditions %}
+                <span class="pill pill-amber">Condition: {{ cond }}</span>
+                {% endfor %}
+            {% endif %}
+            {% if allergies %}
+                {% for allergy in allergies %}
+                <span class="pill pill-rose">Allergen-Free: {{ allergy }}</span>
+                {% endfor %}
+            {% endif %}
+            {% if not conditions and not allergies %}
+                <span class="pill pill-teal">61-Rule Safety Screened · No Clinical Restrictions</span>
+            {% endif %}
+        </div>
+
+        <div class="dash-welcome-actions">
+            <a href="{{ url_for('main.meal_plan') }}" class="btn btn-primary">
+                <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+                Explore Meal Plan &amp; Swaps
+            </a>
+            <a href="{{ calendar_href }}" class="btn btn-secondary">
+                <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                Track Weight &amp; Steps
+            </a>
+        </div>
+    </div>
+
+    <div class="dash-welcome-media">
+        <div
+            class="dash-hero-photo-frame"
+            data-meal-card
+            {% if ns.hero_has_food %}
+            data-slot-key="{{ ns.hero_slot_key }}"
+            {% if ns.hero_meal_item_id is not none %}data-meal-item-id="{{ ns.hero_meal_item_id }}"{% endif %}
+            {% endif %}
+        >
+            <img
+                src="{{ ns.hero_img }}"
+                alt="{{ ns.hero_meal_name if ns.hero_has_food else 'No meal photo available' }}"
+                class="dash-hero-photo"
+                data-fallback-src="/static/images/meal_placeholder.svg"
+                {% if ns.hero_is_illustrative %}data-illustrative="true"{% endif %}
+            >
+            <div class="dash-hero-photo-overlay">
+                <div class="dash-hero-badge-row">
+                    <span class="dash-hero-badge">{{ ns.hero_slot_label }}</span>
+                    <span
+                        class="dash-illustrative-badge"
+                        data-illustrative-badge
+                        {% if not ns.hero_is_illustrative %}hidden{% endif %}
+                    >Illustrative</span>
+                </div>
+                <div class="dash-hero-caption">
+                    <strong>{{ ns.hero_meal_name }}</strong>
+                    {% if ns.hero_meal_kcal is not none %}
+                    <span class="font-mono tabular-nums">{{ ns.hero_meal_kcal }} kcal</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{% if result.warnings is defined and result.warnings %}
+<div class="alert-banner alert-warning" role="status">
+    <div style="display:flex;align-items:flex-start;gap:10px;flex:1;min-width:220px;">
+        <svg class="icon-svg" style="margin-top:2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <div style="font-size:0.86rem;font-weight:600;">
+            {% if result.warnings|length == 1 %}
+                <span>{{ result.warnings[0] }}</span>
+            {% else %}
+                <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;">
+                    {% for warning in result.warnings %}
+                    <li>{{ warning }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+            {% if result.suggestions is defined and result.suggestions %}
+                <p class="dash-warning-suggestions">
+                    Recommendation: {{ result.suggestions|join(' · ') }}
+                </p>
+            {% endif %}
+        </div>
+    </div>
+    <a href="{{ url_for('main.rules') }}" class="btn btn-sm btn-secondary">Inspect Clinical Logic &rarr;</a>
+</div>
+{% endif %}
+
+<!-- Row 1: Calorie & Macronutrient Visualization (7 cols) + Daily Hydration Gauge (5 cols) -->
+<div class="grid-12">
+    <!-- Calorie & Macronutrient Budget Card -->
+    <section class="card col-span-7" aria-labelledby="macro-card-title">
+        <div class="card-header">
+            <div>
+                <div class="card-eyebrow">Daily Nutrition Budget</div>
+                <h3 id="macro-card-title" class="card-title">Calorie &amp; Macronutrient Breakdown</h3>
+                <p class="card-subtitle">Planned meal totals compared against your clinical target ratios.</p>
+            </div>
+            <span class="pill pill-emerald font-mono tabular-nums">
+                Planned: {{ "%.0f"|format(planned_cal) }} / {{ "%.0f"|format(cal_target) }} kcal
+            </span>
+        </div>
+
+        <div class="dash-macro-layout">
+            <!-- SVG Donut Chart -->
+            <div class="dash-donut-wrap">
+                <svg class="dash-donut-svg" viewBox="0 0 140 140" role="img" aria-label="Macronutrient calorie split: {{ c_pct }}% carbohydrates, {{ p_pct }}% protein, {{ f_pct }}% fat">
+                    <defs>
+                        <linearGradient id="macro-grad-carbs" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#6366F1"/>
+                            <stop offset="100%" stop-color="#818CF8"/>
+                        </linearGradient>
+                        <linearGradient id="macro-grad-protein" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#059669"/>
+                            <stop offset="100%" stop-color="#34D399"/>
+                        </linearGradient>
+                        <linearGradient id="macro-grad-fat" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#F59E0B"/>
+                            <stop offset="100%" stop-color="#FCD34D"/>
+                        </linearGradient>
+                    </defs>
+
+                    <circle cx="70" cy="70" r="54" fill="none" stroke="#F1F5F9" stroke-width="14"></circle>
+                    <!-- Carbohydrates Segment -->
+                    <circle cx="70" cy="70" r="54" fill="none" stroke="url(#macro-grad-carbs)" stroke-width="14"
+                            stroke-dasharray="{{ c_len }} {{ circ }}" stroke-dashoffset="0"
+                            transform="rotate(-90 70 70)"></circle>
+                    <!-- Protein Segment -->
+                    <circle cx="70" cy="70" r="54" fill="none" stroke="url(#macro-grad-protein)" stroke-width="14"
+                            stroke-dasharray="{{ p_len }} {{ circ }}" stroke-dashoffset="{{ p_offset }}"
+                            transform="rotate(-90 70 70)"></circle>
+                    <!-- Healthy Fats Segment -->
+                    <circle cx="70" cy="70" r="54" fill="none" stroke="url(#macro-grad-fat)" stroke-width="14"
+                            stroke-dasharray="{{ f_len }} {{ circ }}" stroke-dashoffset="{{ f_offset }}"
+                            transform="rotate(-90 70 70)"></circle>
+                </svg>
+                <div class="dash-donut-center">
+                    <span class="dash-donut-eyebrow">Daily Target</span>
+                    <strong class="font-mono tabular-nums">{{ "%.0f"|format(cal_target) }}</strong>
+                    <span>kcal / day</span>
+                </div>
+            </div>
+
+            <!-- Macronutrient Progress Bars -->
+            <div class="dash-macro-bars">
+                <!-- Carbohydrates (Wheat Stalk Icon) -->
+                <div class="dash-macro-row">
+                    <div class="dash-macro-row-head">
+                        <span class="dash-macro-label">
+                            <svg class="icon-svg-sm" style="color:#6366F1;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M2 22 16 8"/>
+                                <path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/>
+                                <path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/>
+                                <path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/>
+                                <path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z"/>
+                                <path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/>
+                                <path d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/>
+                                <path d="M19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/>
+                            </svg>
+                            Carbohydrates
+                            <span class="dash-macro-share dash-macro-share-carbs">{{ c_pct }}%</span>
+                        </span>
+                        <span class="font-mono tabular-nums dash-macro-val">
+                            <strong>{{ "%.1f"|format(planned_carbs) }}g</strong> / {{ "%.0f"|format(carbs_target) }}g
+                        </span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill" data-progress-pct="{{ carbs_bar_pct }}" style="background:linear-gradient(90deg, #6366F1, #818CF8);"></div>
+                    </div>
+                </div>
+
+                <!-- Protein (Chicken Drumstick Icon) -->
+                <div class="dash-macro-row">
+                    <div class="dash-macro-row-head">
+                        <span class="dash-macro-label">
+                            <svg class="icon-svg-sm" style="color:#059669;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M15.4 15.63a7.875 6 135 1 1 6.23-6.23 4.5 3.43 135 0 0-6.23 6.23"/>
+                                <path d="m8.29 12.71-2.6 2.6a2.5 2.5 0 1 0-1.65 4.65A2.5 2.5 0 1 0 8.7 18.3l2.59-2.59"/>
+                            </svg>
+                            Protein
+                            <span class="dash-macro-share dash-macro-share-protein">{{ p_pct }}%</span>
+                        </span>
+                        <span class="font-mono tabular-nums dash-macro-val">
+                            <strong>{{ "%.1f"|format(planned_protein) }}g</strong> / {{ "%.0f"|format(protein_target) }}g
+                        </span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill" data-progress-pct="{{ protein_bar_pct }}" style="background:linear-gradient(90deg, #059669, #34D399);"></div>
+                    </div>
+                </div>
+
+                <!-- Healthy Fats (Avocado Half Icon) -->
+                <div class="dash-macro-row">
+                    <div class="dash-macro-row-head">
+                        <span class="dash-macro-label">
+                            <svg class="icon-svg-sm" style="color:#F59E0B;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 2.5c-2.8 0-4.9 2.7-6.3 6.3C4.5 11.9 4.5 15.6 6.2 18.2 7.6 20.3 9.7 21.5 12 21.5s4.4-1.2 5.8-3.3c1.7-2.6 1.7-6.3.5-9.4C16.9 5.2 14.8 2.5 12 2.5Z"/>
+                                <circle cx="12" cy="14.5" r="3"/>
+                            </svg>
+                            Healthy Fats
+                            <span class="dash-macro-share dash-macro-share-fat">{{ f_pct }}%</span>
+                        </span>
+                        <span class="font-mono tabular-nums dash-macro-val">
+                            <strong>{{ "%.1f"|format(planned_fat) }}g</strong> / {{ "%.0f"|format(fat_target) }}g
+                        </span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill" data-progress-pct="{{ fat_bar_pct }}" style="background:linear-gradient(90deg, #F59E0B, #FCD34D);"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Metabolic Baseline Strip -->
+        <div class="dash-metabolic-strip">
+            <div class="dash-meta-item">
+                <div class="dash-meta-label-row">
+                    <span class="dash-meta-k">Basal Metabolic Rate (BMR)</span>
+                    <span class="meta-info-tip-wrap">
+                        <button type="button" class="meta-info-trigger" aria-label="What is Basal Metabolic Rate (BMR)?" aria-describedby="bmr-tooltip" aria-expanded="false">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10"/>
+                                <line x1="12" y1="16" x2="12" y2="12"/>
+                                <line x1="12" y1="8" x2="12.01" y2="8"/>
+                            </svg>
+                        </button>
+                        <span id="bmr-tooltip" class="meta-info-tooltip" role="tooltip">
+                            The estimated amount of energy your body needs to perform essential functions while at complete rest, such as breathing and maintaining body temperature.
+                        </span>
+                    </span>
+                </div>
+                <strong class="dash-meta-v font-mono tabular-nums">{{ "%.0f"|format(result.bmr) if result.bmr is not none else '—' }} kcal</strong>
+            </div>
+
+            <div class="dash-meta-item">
+                <div class="dash-meta-label-row">
+                    <span class="dash-meta-k">Total Daily Energy Expenditure (TDEE)</span>
+                    <span class="meta-info-tip-wrap">
+                        <button type="button" class="meta-info-trigger" aria-label="What is Total Daily Energy Expenditure (TDEE)?" aria-describedby="tdee-tooltip" aria-expanded="false">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10"/>
+                                <line x1="12" y1="16" x2="12" y2="12"/>
+                                <line x1="12" y1="8" x2="12.01" y2="8"/>
+                            </svg>
+                        </button>
+                        <span id="tdee-tooltip" class="meta-info-tooltip" role="tooltip">
+                            The estimated total amount of energy your body uses throughout the day, including physical activities. It is used to determine your daily calorie target based on your health goal.
+                        </span>
+                    </span>
+                </div>
+                <strong class="dash-meta-v font-mono tabular-nums">{{ "%.0f"|format(result.daily_calories) if result.daily_calories is not none else '—' }} kcal</strong>
+            </div>
+
+            <div class="dash-meta-item">
+                <span class="dash-meta-k">Inference Audit</span>
+                <a href="{{ url_for('main.rules') }}" class="dash-meta-link font-mono tabular-nums">{{ result.fired_rules|length }} / 61 Rules Active &rarr;</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Daily Hydration Card (Preserves all water_widget IDs & data attributes for app.js) -->
+    <section class="card col-span-5 water-intake-card" data-water-widget data-water-ml="{{ water_ml_int }}" data-water-target-ml="{{ water_target_int }}" data-activity-level="{{ profile.activity_level }}" aria-labelledby="water-card-title">
+        <div class="card-header">
+            <div>
+                <div class="card-eyebrow">Hydration Tracker</div>
+                <h3 id="water-card-title" class="card-title">Daily Water Intake</h3>
+            </div>
+            <span id="water-status-pill" class="pill {{ 'pill-emerald' if water_ml_int >= water_target_int and water_target_int > 0 else 'pill-sky font-mono tabular-nums' }}">
+                {% if water_target_int > 0 and water_ml_int >= water_target_int %}Target Reached!{% else %}{{ hydration_pct }}% Complete{% endif %}
+            </span>
+        </div>
+
+        <div class="water-widget-body">
+            <div class="water-vessel" aria-hidden="true">
+                <div id="water-fill" class="water-fill" data-water-height="{{ water_init_height }}">
+                    <svg class="water-wave-svg animate-wave-slow" style="top:-10px;height:14px;" viewBox="0 0 240 16" preserveAspectRatio="none">
+                        <path d="M0 8 Q 30 0, 60 8 T 120 8 T 180 8 T 240 8 L 240 16 L 0 16 Z" fill="#38BDF8" fill-opacity="0.85"/>
+                    </svg>
+                </div>
+                <div class="water-readout">
+                    <div id="water-vessel-pct" class="font-mono tabular-nums" style="font-size:1.1rem;font-weight:800;color:var(--sky);">{{ hydration_pct }}%</div>
+                    <div id="water-vessel-ml" class="font-mono tabular-nums" style="font-size:0.72rem;color:var(--text-subtle);">{{ "{:,}".format(water_ml_int) }} mL</div>
+                </div>
+            </div>
+
+            <div class="water-controls-panel">
+                <div class="water-logged-summary font-mono tabular-nums">
+                    <span id="water-logged-ml">{{ "{:,}".format(water_ml_int) }}</span>
+                    <span class="water-target-suffix">/ {{ "{:,}".format(water_target_int) }} mL</span>
+                </div>
+                <p id="water-remaining-text" class="water-remaining-copy">
+                    {% if water_target_int > 0 and water_ml_int >= water_target_int %}
+                        Daily hydration target reached for {{ profile.activity_level }}.
+                    {% else %}
+                        {{ "{:,}".format(water_remaining_ml) }} mL remaining for {{ profile.activity_level }} hydration target.
+                    {% endif %}
+                </p>
+
+                <div class="water-quick-add-grid">
+                    <form action="{{ url_for('main.water_add') }}" method="post" data-async-water-add>
+                        <input type="hidden" name="volume_ml" value="250">
+                        <button type="submit" class="btn btn-sky-soft water-add-btn">+250 mL</button>
+                    </form>
+                    <form action="{{ url_for('main.water_add') }}" method="post" data-async-water-add>
+                        <input type="hidden" name="volume_ml" value="500">
+                        <button type="submit" class="btn btn-sky water-add-btn">+500 mL</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="water-card-footer">
+            <button type="button" id="water-reset-trigger" class="water-reset-link" aria-expanded="false" aria-controls="water-reset-popover">
+                <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                    <path d="M3 3v5h5"/>
+                </svg>
+                <span>Reset today's intake</span>
+            </button>
+
+            <div id="water-reset-popover" class="water-reset-popover hidden" role="dialog" aria-label="Confirm water intake reset">
+                <p class="water-reset-popover-text">Clear today's logged water to <strong>0 mL</strong>?</p>
+                <div class="water-reset-popover-actions">
+                    <button type="button" id="water-reset-cancel" class="btn btn-secondary btn-sm">Cancel</button>
+                    <form action="{{ url_for('main.water_reset') }}" method="post" data-async-water-reset>
+                        <button type="submit" class="btn btn-danger-soft btn-sm">Yes, Reset</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+
+<!-- Row 2: Today's Recommended Meals with Verified Food Images (7 cols) + Biometric & Clinical Profile (5 cols) -->
+<div class="grid-12">
+    <!-- Today's Recommended Meals Card -->
+    <section class="card col-span-7" aria-labelledby="today-meals-title">
+        <div class="card-header">
+            <div>
+                <div class="card-eyebrow">Personalized Protocol</div>
+                <h3 id="today-meals-title" class="card-title">Today's Recommended Meals</h3>
+                <p class="card-subtitle">Check off completed meals or swap dishes while keeping daily targets balanced.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span id="dashboard-completed-pill" class="pill pill-teal font-mono tabular-nums">{{ completed_count }}/{{ plan_slots|length }} Completed</span>
+                <a href="{{ url_for('main.meal_plan') }}" class="btn btn-secondary btn-sm">Swap Meals &rarr;</a>
+            </div>
+        </div>
+
+        <div class="dash-meal-list">
+            {% for slot in plan_slots %}
+            {% set completed_date_str = slot.completed_at|meal_time_myt if slot.is_completed and slot.completed_at else '' %}
+            <div
+                class="dash-meal-row"
+                data-meal-row
+                data-meal-card
+                data-slot-key="{{ slot.slot_key }}"
+                {% if slot.meal_item_id is not none %}data-meal-item-id="{{ slot.meal_item_id }}"{% endif %}
+            >
+                {% if slot.food %}
+                {% set food_img_url = slot.food.resolved_image_url if slot.food.resolved_image_url else '/static/images/meal_placeholder.svg' %}
+                {% set food_is_illustrative = (slot.food.is_illustrative_image if slot.food.is_illustrative_image is defined else (not slot.food.resolved_image_url)) %}
+                <div class="dash-meal-thumb-wrap">
+                    <img
+                        src="{{ food_img_url }}"
+                        alt="{{ slot.food.food_name }}"
+                        class="dash-meal-thumb"
+                        loading="lazy"
+                        data-fallback-src="/static/images/meal_placeholder.svg"
+                        {% if food_is_illustrative %}data-illustrative="true"{% endif %}
+                    >
+                    <span
+                        class="dash-meal-thumb-badge"
+                        data-illustrative-badge
+                        {% if not food_is_illustrative %}hidden{% endif %}
+                    >Illustrative</span>
+                </div>
+                {% else %}
+                <div class="dash-meal-thumb-wrap">
+                    <img
+                        src="/static/images/meal_placeholder.svg"
+                        alt="No suitable meal photo available"
+                        class="dash-meal-thumb dash-meal-thumb-placeholder"
+                        loading="lazy"
+                        data-fallback-src="/static/images/meal_placeholder.svg"
+                    >
+                    <span class="dash-meal-thumb-badge" data-illustrative-badge hidden>Illustrative</span>
+                </div>
+                {% endif %}
+
+                <div class="dash-meal-info">
+                    <div class="dash-meal-meta-top">
+                        <span class="dash-slot-badge">{{ slot.meal_type }}</span>
+                        {% if slot.food %}
+                        <span class="font-mono tabular-nums dash-meal-kcal">{{ "%.0f"|format((slot.food.calories_kcal or 0)|float) }} kcal</span>
+                        <span class="dash-meal-macros-mini font-mono tabular-nums">
+                            C {{ (slot.food.carbohydrates_g or 0)|float|round(1) }}g &middot; P {{ (slot.food.protein_g or 0)|float|round(1) }}g &middot; F {{ (slot.food.fat_g or 0)|float|round(1) }}g
+                        </span>
+                        {% if slot.food.halal_status %}
+                        <span class="dash-meal-halal-tag">{{ slot.food.halal_status }}</span>
+                        {% endif %}
+                        {% endif %}
+                    </div>
+
+                    {% if slot.food %}
+                    <div class="dash-meal-name">{{ slot.food.food_name }}</div>
+                    {% if slot.food.portion_label %}<small>{{ slot.food.portion_label }}</small>{% endif %}
+                    <div class="dash-meal-sub">
+                        {% if slot.food.cooking_method %}{{ slot.food.cooking_method }}{% endif %}{% if slot.food.cooking_method and slot.food.preparation_minutes %} &middot; {% endif %}{% if slot.food.preparation_minutes %}{{ slot.food.preparation_minutes }} min{% endif %}
+                        <span data-meal-logged-date>{% if completed_date_str %}{% if slot.food.cooking_method or slot.food.preparation_minutes %} &middot; {% endif %}Logged {{ completed_date_str }}{% endif %}</span>
+                    </div>
+                    {% else %}
+                    <div class="dash-meal-name" style="color:var(--text-muted);">No matching dish found</div>
+                    <div class="dash-meal-sub">{{ slot.fallback_message or 'No suitable meal found, please consult a dietitian' }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="dash-meal-action">
+                    {% if slot.food and slot.meal_item_id is not none %}
+                    <form action="{{ url_for('main.toggle_meal_item', meal_item_id=slot.meal_item_id) }}" method="post" data-async-meal-toggle data-meal-item-id="{{ slot.meal_item_id }}">
+                        <input type="hidden" name="is_completed" value="{{ 'true' if slot.is_completed else 'false' }}">
+                        <input type="hidden" name="return_to" value="dashboard">
+                        <button type="submit" aria-pressed="{{ 'true' if slot.is_completed else 'false' }}" class="btn btn-sm {{ 'btn-primary' if slot.is_completed else 'btn-secondary' }}">
+                            {% if slot.is_completed %}&#10003; Completed{% else %}Mark Done{% endif %}
+                        </button>
+                    </form>
+                    {% else %}
+                    <span class="btn btn-sm btn-secondary" style="opacity:0.55;cursor:not-allowed;" aria-disabled="true">Unavailable</span>
+                    {% endif %}
+                </div>
+            </div>
+            {% else %}
+            <div class="stat-tile" style="text-align:center;padding:24px;">
+                <p style="margin:0 0 10px;font-size:0.88rem;color:var(--text-subtle);">No meal slots generated for today yet.</p>
+                <a href="{{ url_for('main.profile') }}" class="btn btn-primary btn-sm">Generate Plan</a>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- Biometric & Clinical Profile Infographic Card -->
+    <section class="card col-span-5 bio-profile-card" aria-labelledby="bio-card-title">
+        {% set is_male = (profile.gender or '')|lower == 'male' %}
+        {% set mannequin_src = url_for('static', filename='images/body_male.png' if is_male else 'images/body_female.png') %}
+        {% set target_wt = profile.target_weight_kg if profile.target_weight_kg is not none else profile.current_weight_kg %}
+
+        <div class="card-header">
+            <div>
+                <div class="card-eyebrow">Clinical Assessment</div>
+                <h3 id="bio-card-title" class="card-title">Your Health Profile</h3>
+            </div>
+            <a href="{{ url_for('main.profile') }}" class="btn btn-teal-soft btn-sm">Edit Profile &rarr;</a>
+        </div>
+
+        <div class="bio-grid">
+            <!-- Column 1: Left Biometric Measurement Cards with Aligned Connectors -->
+            <div class="bio-metrics-col">
+                <!-- Height -->
+                <div class="bio-metric-card">
+                    <div class="bio-metric-icon" aria-hidden="true">
+                        <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 4v16"/>
+                            <polyline points="8 8 12 4 16 8"/>
+                            <polyline points="8 16 12 20 16 16"/>
+                        </svg>
+                    </div>
+                    <div class="bio-metric-body">
+                        <span class="bio-metric-label">Height</span>
+                        <strong class="bio-metric-value font-mono tabular-nums">{{ "%.0f"|format(profile.height_cm) if profile.height_cm is not none else '—' }} cm</strong>
+                    </div>
+                    <span class="bio-connector" aria-hidden="true"></span>
+                </div>
+
+                <!-- Weight & Target Weight -->
+                <div class="bio-metric-card">
+                    <div class="bio-metric-icon" aria-hidden="true">
+                        <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="4" y="4" width="16" height="16" rx="4"/>
+                            <path d="M9 10a4 4 0 0 1 6 0"/>
+                            <path d="M12 10l1.5-2"/>
+                        </svg>
+                    </div>
+                    <div class="bio-metric-body">
+                        <span class="bio-metric-label">Current Weight</span>
+                        <strong class="bio-metric-value font-mono tabular-nums">{{ "%.1f"|format(profile.current_weight_kg) if profile.current_weight_kg is not none else '—' }} kg</strong>
+                        <span class="bio-metric-note font-mono tabular-nums">Target: {{ "%.1f"|format(target_wt) if target_wt is not none else '—' }} kg</span>
+                    </div>
+                    <span class="bio-connector" aria-hidden="true"></span>
+                </div>
+
+                <!-- Asian BMI & Category -->
+                <div class="bio-metric-card">
+                    <div class="bio-metric-icon" aria-hidden="true">
+                        <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="22 12 18 12 15 20 9 4 6 12 2 12"/>
+                        </svg>
+                    </div>
+                    <div class="bio-metric-body">
+                        <span class="bio-metric-label">Asian BMI</span>
+                        <strong class="bio-metric-value font-mono tabular-nums">{{ "%.1f"|format(result.bmi) if result.bmi is not none else '—' }}</strong>
+                        <span class="bio-metric-note">{{ result.bmi_category or '—' }}</span>
+                    </div>
+                    <span class="bio-connector" aria-hidden="true"></span>
+                </div>
+            </div>
+
+            <!-- Column 2: Centre Height Ruler + Illustrative Mannequin -->
+            <figure class="bio-figure-col">
+                <div class="bio-figure-stage">
+                    <div class="bio-height-ruler" aria-hidden="true">
+                        <span class="bio-ruler-cap"></span>
+                        <span class="bio-ruler-line"></span>
+                        <span class="bio-ruler-cap"></span>
+                    </div>
+                    <img
+                        src="{{ mannequin_src }}"
+                        alt="Illustrative clinical reference mannequin ({{ profile.gender or 'Female' }})"
+                        class="bio-mannequin-img"
+                        loading="lazy"
+                    >
+                </div>
+                <figcaption class="bio-figure-caption">Illustrative reference figure</figcaption>
+            </figure>
+
+            <!-- Column 3: Right Stacked Health Attributes (Label Above Value) -->
+            <div class="bio-details-col">
+                <div class="bio-detail-card">
+                    <div class="bio-detail-icon" aria-hidden="true">
+                        {% if is_male %}
+                        <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="10" cy="14" r="5"/>
+                            <path d="M14 10l6-6"/>
+                            <polyline points="15 4 20 4 20 9"/>
+                        </svg>
+                        {% else %}
+                        <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="9" r="5"/>
+                            <path d="M12 14v7"/>
+                            <path d="M9 18h6"/>
+                        </svg>
+                        {% endif %}
+                    </div>
+                    <div class="bio-detail-text">
+                        <span class="bio-detail-k">Gender</span>
+                        <strong class="bio-detail-v">{{ profile.gender or 'Not Specified' }}</strong>
+                    </div>
+                </div>
+
+                <div class="bio-detail-card">
+                    <div class="bio-detail-icon" aria-hidden="true">
+                        <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 13h16a8 8 0 0 1-16 0Z"/>
+                            <path d="M12 13c0-3.5 2.5-6 6-6 0 3.5-2.5 6-6 6Z"/>
+                            <path d="M12 13c0-2.5-1.8-4.5-4.5-4.5 0 2.5 1.8 4.5 4.5 4.5Z"/>
+                        </svg>
+                    </div>
+                    <div class="bio-detail-text">
+                        <span class="bio-detail-k">Dietary Preference</span>
+                        <span class="bio-detail-badge bio-badge-emerald">{{ profile.diet_type or 'Not Specified' }}</span>
+                    </div>
+                </div>
+
+                <div class="bio-detail-card">
+                    <div class="bio-detail-icon" aria-hidden="true">
+                        <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="15" cy="5" r="2"/>
+                            <path d="M10 17l-2 4"/>
+                            <path d="M14 14l3 3v4"/>
+                            <path d="M9 11l4-2 3 3 3-1"/>
+                            <path d="M13 9l-2 5 3 2"/>
+                        </svg>
+                    </div>
+                    <div class="bio-detail-text">
+                        <span class="bio-detail-k">Activity Level</span>
+                        <span class="bio-detail-badge bio-badge-slate">{{ profile.activity_level or 'Not Specified' }}</span>
+                    </div>
+                </div>
+
+                <div class="bio-detail-card">
+                    <div class="bio-detail-icon" aria-hidden="true">
+                        <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="8"/>
+                            <circle cx="12" cy="12" r="4"/>
+                            <path d="M16 8l4-4"/>
+                            <polyline points="17 4 20 4 20 7"/>
+                        </svg>
+                    </div>
+                    <div class="bio-detail-text">
+                        <span class="bio-detail-k">Health Goal</span>
+                        <span class="bio-detail-badge bio-badge-teal">{{ (result.effective_goal or 'Maintenance').replace('_', ' ') }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+
+<script>
+  document.querySelectorAll(".progress-fill[data-progress-pct]").forEach(function (el) {
+    el.style.width = el.getAttribute("data-progress-pct") + "%";
+  });
+  var waterFillEl = document.getElementById("water-fill");
+  if (waterFillEl && waterFillEl.hasAttribute("data-water-height")) {
+    waterFillEl.style.height = waterFillEl.getAttribute("data-water-height") + "%";
+  }
+
+  const infoTipWraps = document.querySelectorAll(".meta-info-tip-wrap");
+  if (infoTipWraps.length) {
+    const closeAllInfoTips = () => {
+      infoTipWraps.forEach((wrap) => {
+        wrap.classList.remove("is-open");
+        const btn = wrap.querySelector(".meta-info-trigger");
+        if (btn) btn.setAttribute("aria-expanded", "false");
+      });
+    };
+
+    infoTipWraps.forEach((wrap) => {
+      const btn = wrap.querySelector(".meta-info-trigger");
+      if (!btn) return;
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const willOpen = !wrap.classList.contains("is-open");
+        closeAllInfoTips();
+        if (willOpen) {
+          wrap.classList.add("is-open");
+          btn.setAttribute("aria-expanded", "true");
+        }
+      });
+    });
+
+    document.addEventListener("click", closeAllInfoTips);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeAllInfoTips();
+    });
+  }
+</script>
+{% endblock %}

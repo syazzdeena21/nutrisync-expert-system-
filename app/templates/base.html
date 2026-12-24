@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}NutriSync — Personalized Clinical Nutrition{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    {% block body %}
+    <div class="standalone-shell">
+        <header class="standalone-topbar">
+            <a href="{{ url_for('main.dashboard') }}" class="brand-row">
+                <span class="brand-icon" aria-hidden="true">NS</span>
+                <span class="brand-title">NutriSync</span>
+                <span class="brand-badge">Clinical Nutrition</span>
+            </a>
+            <div style="display:flex;gap:10px;align-items:center;">
+                <button type="button" id="comfort-mode-btn" class="icon-btn" aria-pressed="false" title="Switch between standard and large readable text">
+                    <span>Aa Comfort Text</span>
+                </button>
+                <a href="{{ url_for('main.dashboard') }}" class="btn btn-secondary btn-sm">Open Dashboard</a>
+            </div>
+        </header>
+        {% block content %}{% endblock %}
+    </div>
+    {% endblock %}
+    <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>

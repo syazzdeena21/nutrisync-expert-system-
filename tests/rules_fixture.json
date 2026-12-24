@@ -1,0 +1,612 @@
+[
+  {
+    "rule_id": 1,
+    "rule_code": "R01",
+    "layer_number": 1,
+    "rule_name": "Adult Access Granted",
+    "if_condition": "Age >= 18",
+    "then_action": "Access = Granted",
+    "description": "Users aged 18 and above can access NutriSync.",
+    "is_active": true
+  },
+  {
+    "rule_id": 2,
+    "rule_code": "R02",
+    "layer_number": 1,
+    "rule_name": "Underage Access Denied",
+    "if_condition": "Age < 18",
+    "then_action": "Access = Denied",
+    "description": "Users under 18 are denied meal plan generation.",
+    "is_active": true
+  },
+  {
+    "rule_id": 18,
+    "rule_code": "R03",
+    "layer_number": 2,
+    "rule_name": "Young adult age group",
+    "if_condition": "Age >= 18 AND Age <= 24",
+    "then_action": "Age_Group = Young Adult",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 19,
+    "rule_code": "R04",
+    "layer_number": 2,
+    "rule_name": "Adult age group",
+    "if_condition": "Age >= 25 AND Age <= 59",
+    "then_action": "Age_Group = Adult",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 20,
+    "rule_code": "R05",
+    "layer_number": 2,
+    "rule_name": "Senior age group",
+    "if_condition": "Age >= 60",
+    "then_action": "Age_Group = Senior",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 21,
+    "rule_code": "R06",
+    "layer_number": 2,
+    "rule_name": "Calculate BMI",
+    "if_condition": "Weight and Height are entered",
+    "then_action": "BMI = Weight_kg / (Height_m ^ 2)",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 22,
+    "rule_code": "R07",
+    "layer_number": 2,
+    "rule_name": "BMI underweight",
+    "if_condition": "BMI < 18.5",
+    "then_action": "BMI_Category = Underweight",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 3,
+    "rule_code": "R08",
+    "layer_number": 2,
+    "rule_name": "Asian Normal BMI",
+    "if_condition": "18.5 <= BMI <= 22.9",
+    "then_action": "BMI_Category = Normal",
+    "description": "Classifies BMI in the normal range.",
+    "is_active": true
+  },
+  {
+    "rule_id": 4,
+    "rule_code": "R09",
+    "layer_number": 2,
+    "rule_name": "Asian Overweight BMI",
+    "if_condition": "23.0 <= BMI <= 27.4",
+    "then_action": "BMI_Category = Overweight",
+    "description": "Classifies BMI in the overweight range.",
+    "is_active": true
+  },
+  {
+    "rule_id": 5,
+    "rule_code": "R10",
+    "layer_number": 2,
+    "rule_name": "Asian Obesity BMI",
+    "if_condition": "BMI >= 27.5",
+    "then_action": "BMI_Category = Obesity",
+    "description": "Classifies BMI in the obesity range.",
+    "is_active": true
+  },
+  {
+    "rule_id": 23,
+    "rule_code": "R11",
+    "layer_number": 3,
+    "rule_name": "Sedentary activity requirements",
+    "if_condition": "Activity_Level == Sedentary",
+    "then_action": "Activity_Factor = 1.2; Protein = 0.8-1.2 g/kg; Carbohydrate = 2.0-3.0 g/kg; Fat = 0.6-0.8 g/kg; Water = 30-35 mL/kg",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 24,
+    "rule_code": "R12",
+    "layer_number": 3,
+    "rule_name": "Lightly active requirements",
+    "if_condition": "Activity_Level == Lightly Active",
+    "then_action": "Activity_Factor = 1.375; Protein = 1.0-1.4 g/kg; Carbohydrate = 3.0-4.0 g/kg; Fat = 0.7-0.9 g/kg; Water = 35-40 mL/kg",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 6,
+    "rule_code": "R13",
+    "layer_number": 3,
+    "rule_name": "Moderately Active Tier",
+    "if_condition": "Activity_Level == Moderately Active",
+    "then_action": "Factor = 1.55; Water = 40-45 mL/kg",
+    "description": "Sets activity multiplier and hydration range.",
+    "is_active": true
+  },
+  {
+    "rule_id": 25,
+    "rule_code": "R14",
+    "layer_number": 3,
+    "rule_name": "Very active requirements",
+    "if_condition": "Activity_Level == Very Active",
+    "then_action": "Activity_Factor = 1.725; Protein = 1.5-1.8 g/kg; Carbohydrate = 5.0-7.0 g/kg; Fat = 0.8-1.1 g/kg; Water = 45-50 mL/kg",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 26,
+    "rule_code": "R15",
+    "layer_number": 3,
+    "rule_name": "Athlete requirements",
+    "if_condition": "Activity_Level == Athlete",
+    "then_action": "Activity_Factor = 1.9; Protein = 1.8-2.2 g/kg; Carbohydrate = 7.0-10.0+ g/kg; Fat = 0.8-1.2 g/kg; Water = 50-60+ mL/kg",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 27,
+    "rule_code": "R16",
+    "layer_number": 4,
+    "rule_name": "Male BMR",
+    "if_condition": "Gender == Male",
+    "then_action": "BMR = 10*Weight_kg + 6.25*Height_cm - 5*Age + 5",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 28,
+    "rule_code": "R17",
+    "layer_number": 4,
+    "rule_name": "Female BMR",
+    "if_condition": "Gender == Female",
+    "then_action": "BMR = 10*Weight_kg + 6.25*Height_cm - 5*Age - 161",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 29,
+    "rule_code": "R18",
+    "layer_number": 4,
+    "rule_name": "Maintenance energy",
+    "if_condition": "BMR and Activity_Factor are known",
+    "then_action": "Daily_Calories = BMR * Activity_Factor",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 30,
+    "rule_code": "R19",
+    "layer_number": 4,
+    "rule_name": "Very low calorie tier",
+    "if_condition": "Daily_Calories < 1600",
+    "then_action": "Calorie_Level = Very Low",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 31,
+    "rule_code": "R20",
+    "layer_number": 4,
+    "rule_name": "Low calorie tier",
+    "if_condition": "Daily_Calories >= 1600 AND Daily_Calories < 2000",
+    "then_action": "Calorie_Level = Low",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 32,
+    "rule_code": "R21",
+    "layer_number": 4,
+    "rule_name": "Moderate calorie tier",
+    "if_condition": "Daily_Calories >= 2000 AND Daily_Calories < 2400",
+    "then_action": "Calorie_Level = Moderate",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 33,
+    "rule_code": "R22",
+    "layer_number": 4,
+    "rule_name": "High calorie tier",
+    "if_condition": "Daily_Calories >= 2400 AND Daily_Calories < 2800",
+    "then_action": "Calorie_Level = High",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 34,
+    "rule_code": "R23",
+    "layer_number": 4,
+    "rule_name": "Very high calorie tier",
+    "if_condition": "Daily_Calories >= 2800",
+    "then_action": "Calorie_Level = Very High",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 7,
+    "rule_code": "R24",
+    "layer_number": 4,
+    "rule_name": "Hydration Calculation",
+    "if_condition": "Water_mL_per_kg and Weight known",
+    "then_action": "Water_mL = mL_per_kg * Weight",
+    "description": "Computes daily water target in milliliters.",
+    "is_active": true
+  },
+  {
+    "rule_id": 8,
+    "rule_code": "R25",
+    "layer_number": 5,
+    "rule_name": "Weight Loss Calorie Deficit",
+    "if_condition": "Goal == Weight_Loss",
+    "then_action": "Target_Calories = Daily_Calories - 500",
+    "description": "Applies a 500 kcal daily deficit.",
+    "is_active": true
+  },
+  {
+    "rule_id": 35,
+    "rule_code": "R26",
+    "layer_number": 5,
+    "rule_name": "Weight gain goal",
+    "if_condition": "Goal == Weight_Gain",
+    "then_action": "Target_Calories = Daily_Calories + 500",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 36,
+    "rule_code": "R27",
+    "layer_number": 5,
+    "rule_name": "No goal set",
+    "if_condition": "Goal is not set",
+    "then_action": "Target_Calories = Daily_Calories",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 9,
+    "rule_code": "R28",
+    "layer_number": 5,
+    "rule_name": "Minimum Calorie Floor",
+    "if_condition": "Target_Calories < 1200",
+    "then_action": "Target_Calories = 1200",
+    "description": "Enforces a 1,200 kcal daily floor.",
+    "is_active": true
+  },
+  {
+    "rule_id": 37,
+    "rule_code": "R29",
+    "layer_number": 5,
+    "rule_name": "Weight loss macro preference",
+    "if_condition": "Goal == Weight_Loss",
+    "then_action": "Use upper bound of Protein AND lower bound of Carbohydrate",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 38,
+    "rule_code": "R30",
+    "layer_number": 5,
+    "rule_name": "Weight gain macro preference",
+    "if_condition": "Goal == Weight_Gain",
+    "then_action": "Use upper bound of Protein AND Carbohydrate",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 39,
+    "rule_code": "R31",
+    "layer_number": 5,
+    "rule_name": "Obesity and weight gain warning",
+    "if_condition": "BMI_Category == Obesity AND Goal == Weight_Gain",
+    "then_action": "Show a warning AND suggest Weight_Loss",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 40,
+    "rule_code": "R32",
+    "layer_number": 5,
+    "rule_name": "Underweight and weight loss warning",
+    "if_condition": "BMI_Category == Underweight AND Goal == Weight_Loss",
+    "then_action": "Show a warning AND suggest Weight_Gain",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 41,
+    "rule_code": "R33",
+    "layer_number": 6,
+    "rule_name": "Keto diet",
+    "if_condition": "Diet_Type == Keto",
+    "then_action": "Low carbohydrate, high fat; exclude grains, sugary foods and starchy foods",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 42,
+    "rule_code": "R34",
+    "layer_number": 6,
+    "rule_name": "Vegan diet",
+    "if_condition": "Diet_Type == Vegan",
+    "then_action": "Exclude meat, seafood, eggs, dairy and honey",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 43,
+    "rule_code": "R35",
+    "layer_number": 6,
+    "rule_name": "High protein diet",
+    "if_condition": "Diet_Type == High Protein",
+    "then_action": "Use upper bound of Protein; prioritise lean meat, fish, eggs and legumes",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 10,
+    "rule_code": "R36",
+    "layer_number": 6,
+    "rule_name": "Balanced Diet Protocol",
+    "if_condition": "Diet_Type == Balanced",
+    "then_action": "Split ~50% Carbs / 20% Protein / 30% Fat",
+    "description": "Applies balanced macronutrient targets.",
+    "is_active": true
+  },
+  {
+    "rule_id": 44,
+    "rule_code": "R37",
+    "layer_number": 6,
+    "rule_name": "Mediterranean diet",
+    "if_condition": "Diet_Type == Mediterranean",
+    "then_action": "Prioritise fish, vegetables, whole grains, olive oil and legumes",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 45,
+    "rule_code": "R38",
+    "layer_number": 6,
+    "rule_name": "Vegetarian diet",
+    "if_condition": "Diet_Type == Vegetarian",
+    "then_action": "Exclude meat and seafood; allow eggs and dairy",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 11,
+    "rule_code": "R39",
+    "layer_number": 7,
+    "rule_name": "Hypertension Sodium Limit",
+    "if_condition": "Chronic_Disease == Hypertension",
+    "then_action": "Sodium < 2000 mg/day; prioritize potassium",
+    "description": "Restricts sodium and favors potassium-rich foods.",
+    "is_active": true
+  },
+  {
+    "rule_id": 12,
+    "rule_code": "R40",
+    "layer_number": 7,
+    "rule_name": "Diabetes Carb Cap",
+    "if_condition": "Chronic_Disease == Diabetes",
+    "then_action": "Cap carbs at lower bound; high-fibre complex carbs",
+    "description": "Supports glycemic control with high-fibre meals.",
+    "is_active": true
+  },
+  {
+    "rule_id": 46,
+    "rule_code": "R41",
+    "layer_number": 7,
+    "rule_name": "Heart disease guidance",
+    "if_condition": "Chronic_Disease == Heart Disease",
+    "then_action": "Exclude Keto, cap fat at lower bound of activity tier, limit saturated fat, exclude fried foods",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 47,
+    "rule_code": "R42",
+    "layer_number": 7,
+    "rule_name": "Obesity default goal",
+    "if_condition": "(Chronic_Disease == Obesity OR BMI_Category == Obesity) AND Goal is not set",
+    "then_action": "Goal = Weight_Loss; prioritise high-fibre, low-calorie foods",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 48,
+    "rule_code": "R43",
+    "layer_number": 7,
+    "rule_name": "Multiple chronic diseases",
+    "if_condition": "More than one Chronic_Disease selected",
+    "then_action": "Apply all restrictions AND use the most restrictive limit",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 49,
+    "rule_code": "R44",
+    "layer_number": 8,
+    "rule_name": "Nut allergy",
+    "if_condition": "Allergy == Nut Allergy",
+    "then_action": "Exclude all tree nuts, peanuts, nut oils and nut butters",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 50,
+    "rule_code": "R45",
+    "layer_number": 8,
+    "rule_name": "Seed allergy",
+    "if_condition": "Allergy == Seed Allergy",
+    "then_action": "Exclude sesame, sunflower, pumpkin, chia and flax seeds, tahini and sesame oil",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 51,
+    "rule_code": "R46",
+    "layer_number": 8,
+    "rule_name": "Seafood allergy",
+    "if_condition": "Allergy == Seafood Allergy",
+    "then_action": "Exclude fish, shellfish, crustaceans, marine omega-3 supplements and seafood sauces (fish sauce, oyster sauce, belacan, budu)",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 52,
+    "rule_code": "R47",
+    "layer_number": 8,
+    "rule_name": "Pepper allergy",
+    "if_condition": "Allergy == Pepper Allergy",
+    "then_action": "Exclude bell peppers, chilli, cayenne, paprika, black pepper, sambal and chilli paste",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 53,
+    "rule_code": "R48",
+    "layer_number": 8,
+    "rule_name": "Gluten-related restriction",
+    "if_condition": "Allergy == Gluten Allergy",
+    "then_action": "Exclude wheat, barley, rye and standard oats; substitute rice, quinoa or gluten-free grains",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 54,
+    "rule_code": "R49",
+    "layer_number": 8,
+    "rule_name": "Lactose intolerance",
+    "if_condition": "Allergy == Lactose Intolerance",
+    "then_action": "Exclude cow milk, soft cheeses, cream and whey concentrate; substitute lactose-free dairy, soy or plant alternatives",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 55,
+    "rule_code": "R50",
+    "layer_number": 8,
+    "rule_name": "Alpha-gal syndrome",
+    "if_condition": "Allergy == Alpha-gal Syndrome",
+    "then_action": "Exclude mammalian meat (beef, pork, lamb, venison), gelatin and lard; allow poultry, fish if no seafood allergy and plant proteins; caution high-fat dairy",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 56,
+    "rule_code": "R51",
+    "layer_number": 9,
+    "rule_name": "Diabetes and keto conflict",
+    "if_condition": "Chronic_Disease == Diabetes AND Diet_Type == Keto",
+    "then_action": "Warn user to consult a doctor",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 57,
+    "rule_code": "R52",
+    "layer_number": 9,
+    "rule_name": "Hypertension and keto conflict",
+    "if_condition": "Chronic_Disease == Hypertension AND Diet_Type == Keto",
+    "then_action": "Warn and suggest Balanced or Mediterranean",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 58,
+    "rule_code": "R53",
+    "layer_number": 9,
+    "rule_name": "Vegan with nut or seed allergy",
+    "if_condition": "Diet_Type == Vegan AND (Allergy == Nut Allergy OR Allergy == Seed Allergy)",
+    "then_action": "Use legumes, tofu and tempeh as main protein sources",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 59,
+    "rule_code": "R54",
+    "layer_number": 9,
+    "rule_name": "Vegetarian and lactose intolerance",
+    "if_condition": "Diet_Type == Vegetarian AND Allergy == Lactose Intolerance",
+    "then_action": "Use eggs, soy and lactose-free dairy as protein sources",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 60,
+    "rule_code": "R55",
+    "layer_number": 9,
+    "rule_name": "High protein and alpha-gal",
+    "if_condition": "Diet_Type == High Protein AND Allergy == Alpha-gal Syndrome",
+    "then_action": "Use poultry, eggs and plant protein only",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 13,
+    "rule_code": "R56",
+    "layer_number": 9,
+    "rule_name": "Senior Soft Meal Preference",
+    "if_condition": "Age_Group == Senior",
+    "then_action": "Upper protein; soft easy-to-digest meals",
+    "description": "Prioritizes protein and gentle meal textures for seniors.",
+    "is_active": true
+  },
+  {
+    "rule_id": 14,
+    "rule_code": "R57",
+    "layer_number": 10,
+    "rule_name": "Daily Meal Plan Generation",
+    "if_condition": "Targets and restrictions resolved",
+    "then_action": "Generate Breakfast, Lunch, Dinner",
+    "description": "Creates a three-meal daily plan.",
+    "is_active": true
+  },
+  {
+    "rule_id": 15,
+    "rule_code": "R58",
+    "layer_number": 10,
+    "rule_name": "Meal Calorie Split",
+    "if_condition": "Meal plan generated",
+    "then_action": "Breakfast 25%, Lunch 40%, Dinner 35%",
+    "description": "Distributes target calories across three meals.",
+    "is_active": true
+  },
+  {
+    "rule_id": 61,
+    "rule_code": "R59",
+    "layer_number": 10,
+    "rule_name": "Display nutrients",
+    "if_condition": "User views a recommended food",
+    "then_action": "Display calories, carbohydrates, protein and fat",
+    "description": "From 61-rule NutriSync specification; review clinically before use.",
+    "is_active": true
+  },
+  {
+    "rule_id": 16,
+    "rule_code": "R60",
+    "layer_number": 10,
+    "rule_name": "No Suitable Meal Fallback",
+    "if_condition": "No meal satisfies all constraints",
+    "then_action": "Display \"No suitable meal found, please consult a dietitian\"",
+    "description": "Safely handles strict or conflicting constraints.",
+    "is_active": true
+  },
+  {
+    "rule_id": 17,
+    "rule_code": "R61",
+    "layer_number": 10,
+    "rule_name": "Non-Diagnosis Disclaimer",
+    "if_condition": "Plan displayed",
+    "then_action": "Show non-medical-diagnosis disclaimer",
+    "description": "Clarifies NutriSync does not diagnose medical conditions.",
+    "is_active": true
+  }
+]

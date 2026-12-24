@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+
+{% block title %}NutriSync — Personalized Nutrition &amp; Dietary Meal Planner{% endblock %}
+
+{% block body %}
+<div class="ns-landing">
+    <!-- Top Navigation Bar -->
+    <header class="ns-header">
+        <div class="ns-wrapper ns-navbar">
+            <a href="#home" class="ns-logo">
+                <span class="brand-icon">NS</span>
+                <div>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <span class="brand-title">NutriSync</span>
+                        <span class="brand-badge">Clinical Nutrition</span>
+                    </div>
+                </div>
+            </a>
+
+            <ul class="ns-nav-links">
+                <li><a href="#home">Home</a></li>
+                <li><a href="#how-it-works">How It Works</a></li>
+                <li><a href="#popular-diets">Popular Diets</a></li>
+                <li><a href="#about">About</a></li>
+            </ul>
+
+            <div class="ns-nav-actions">
+                <a href="{{ url_for('main.auth', mode='login') }}" class="btn btn-secondary">Sign In</a>
+                <a href="{{ url_for('main.auth', mode='signup') }}" class="btn btn-primary">Sign Up &rarr;</a>
+            </div>
+
+            <button type="button" id="ns-menu-toggle" class="ns-hamburger" aria-label="Toggle Menu">&#9776;</button>
+        </div>
+
+        <!-- Mobile Menu -->
+        <div id="ns-mobile-menu" class="ns-mobile-menu">
+            <a href="#home">Home</a>
+            <a href="#how-it-works">How It Works</a>
+            <a href="#popular-diets">Popular Diets</a>
+            <a href="#about">About</a>
+            <div style="display:flex;gap:10px;padding-top:8px;">
+                <a href="{{ url_for('main.auth', mode='login') }}" class="btn btn-secondary" style="flex:1;">Sign In</a>
+                <a href="{{ url_for('main.auth', mode='signup') }}" class="btn btn-primary" style="flex:1;">Sign Up</a>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <!-- Hero Section -->
+        <section id="home" class="ns-wrapper ns-hero">
+            <div>
+                <span class="ns-eyebrow">Personalized Care &middot; Built for Every Adult (18+)</span>
+                <h1>Achieve Your Health Goals With <span>Smart Meal Plans</span></h1>
+                <p>
+                    NutriSync analyzes your body metrics, medical conditions, food allergies, and personal goals to generate safe, balanced daily meal plans with clear nutritional explanations.
+                </p>
+
+                <div class="ns-hero-cta">
+                    <a href="{{ url_for('main.auth', mode='signup') }}" class="btn btn-primary" style="padding:13px 24px;font-size:0.96rem;">
+                        Get Started &rarr;
+                    </a>
+                </div>
+
+                <div class="ns-hero-stats">
+                    <div class="ns-stat-item">
+                        <strong>61 Safeguards</strong>
+                        <span>Clinical &amp; allergy safety checks</span>
+                    </div>
+                    <div class="ns-stat-item">
+                        <strong>25 / 40 / 35</strong>
+                        <span>Daily meal energy split</span>
+                    </div>
+                    <div class="ns-stat-item">
+                        <strong>Asian BMI</strong>
+                        <span>Calibrated regional standards</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="ns-hero-visual">
+                <div class="ns-hero-backdrop">
+                    <!-- Nanti bila simpan gambar sendiri di app/static/images/hero-healthy.jpg, tukar src kepada:
+                         {{ url_for('static', filename='images/hero-healthy.jpg') }} -->
+                    <img src="https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=900&q=80" alt="Healthy balanced meal bowl">
+                </div>
+            </div>
+        </section>
+
+        <!-- How Does It Work -->
+        <section id="how-it-works" class="ns-section ns-section-white">
+            <div class="ns-wrapper">
+                <div class="ns-section-header">
+                    <p class="ns-section-sub">Our Process</p>
+                    <h2 class="ns-section-title">How Does It Work?</h2>
+                </div>
+
+                <div class="ns-steps-grid">
+                    <div class="ns-step-card">
+                        <div class="ns-step-icon">&#128203;</div>
+                        <h3>1. User Info &amp; Goals</h3>
+                        <p>
+                            Enter your age, height, weight, activity level, health conditions, food allergies, and target goal such as weight loss or weight gain.
+                        </p>
+                    </div>
+
+                    <div class="ns-step-card">
+                        <div class="ns-step-icon">&#9881;&#65039;</div>
+                        <h3>2. Forward Chaining Rules</h3>
+                        <p>
+                            NutriSync applies expert IF-THEN rules via forward chaining to calculate your Asian BMI, safe calorie tier, and daily nutrient limits.
+                        </p>
+                    </div>
+
+                    <div class="ns-step-card">
+                        <div class="ns-step-icon">&#127858;</div>
+                        <h3>3. Personalized Meal Plan</h3>
+                        <p>
+                            Get a tailored breakfast, lunch, and dinner plan with full calorie and macro breakdowns to help you achieve your health goal safely.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- The Most Popular Diets (4 Cards) -->
+        <section id="popular-diets" class="ns-section">
+            <div class="ns-wrapper">
+                <div class="ns-section-header">
+                    <p class="ns-section-sub">Dietary Preferences</p>
+                    <h2 class="ns-section-title">The Most Popular</h2>
+                </div>
+
+                <div class="ns-diets-grid">
+                    <!-- Card 1: Keto -->
+                    <div class="ns-diet-card">
+                        <div>
+                            <div class="ns-diet-img-wrap">
+                                <!-- Tukar ke: {{ url_for('static', filename='images/diet-keto.jpg') }} -->
+                                <img src="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=500&q=80" alt="Keto Diet Meal">
+                            </div>
+                            <h3>Keto</h3>
+                            <span class="pill pill-emerald">Low Carb &bull; High Fat</span>
+                            <p class="ns-diet-desc">
+                                Keto is a low-carbohydrate, high-fat diet that excludes grains, sugars, and starchy foods to help your body burn fat for energy.
+                            </p>
+                        </div>
+                        <a href="{{ url_for('main.auth', mode='signup', diet='Keto') }}" class="btn btn-primary" style="width:100%;">
+                            Choose Keto
+                        </a>
+                    </div>
+
+                    <!-- Card 2: Vegan -->
+                    <div class="ns-diet-card">
+                        <div>
+                            <div class="ns-diet-img-wrap">
+                                <!-- Tukar ke: {{ url_for('static', filename='images/diet-vegan.jpg') }} -->
+                                <img src="https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=500&q=80" alt="Vegan Diet Meal">
+                            </div>
+                            <h3>Vegan</h3>
+                            <span class="pill pill-teal">100% Plant-Based</span>
+                            <p class="ns-diet-desc">
+                                Vegan is a plant-based diet where users eat only plant foods and completely exclude meat, seafood, eggs, dairy, and honey.
+                            </p>
+                        </div>
+                        <a href="{{ url_for('main.auth', mode='signup', diet='Vegan') }}" class="btn btn-primary" style="width:100%;">
+                            Choose Vegan
+                        </a>
+                    </div>
+
+                    <!-- Card 3: High Protein -->
+                    <div class="ns-diet-card">
+                        <div>
+                            <div class="ns-diet-img-wrap">
+                                <!-- Tukar ke: {{ url_for('static', filename='images/diet-high-protein.jpg') }} -->
+                                <img src="https://images.unsplash.com/photo-1532550907401-a500c9a57435?auto=format&fit=crop&w=500&q=80" alt="High Protein Diet Meal">
+                            </div>
+                            <h3>High Protein</h3>
+                            <span class="pill pill-sky">Muscle &amp; Satiety</span>
+                            <p class="ns-diet-desc">
+                                High Protein prioritizes lean meats, fish, eggs, and legumes at the upper protein range to support muscle repair and weight goals.
+                            </p>
+                        </div>
+                        <a href="{{ url_for('main.auth', mode='signup', diet='High Protein') }}" class="btn btn-primary" style="width:100%;">
+                            Choose High Protein
+                        </a>
+                    </div>
+
+                    <!-- Card 4: Balanced -->
+                    <div class="ns-diet-card">
+                        <div>
+                            <div class="ns-diet-img-wrap">
+                                <!-- Tukar ke: {{ url_for('static', filename='images/diet-balanced.jpg') }} -->
+                                <img src="https://images.unsplash.com/photo-1498837167922-ddd27525d352?auto=format&fit=crop&w=500&q=80" alt="Balanced Diet Meal">
+                            </div>
+                            <h3>Balanced</h3>
+                            <span class="pill pill-emerald">50% Carb &bull; 20% Pro &bull; 30% Fat</span>
+                            <p class="ns-diet-desc">
+                                Balanced is an everyday healthy eating plan that distributes daily calories evenly across whole carbs, lean protein, and healthy fats.
+                            </p>
+                        </div>
+                        <a href="{{ url_for('main.auth', mode='signup', diet='Balanced') }}" class="btn btn-primary" style="width:100%;">
+                            Choose Balanced
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer id="about" class="ns-footer">
+        <div class="ns-wrapper">
+            <div class="ns-footer-grid">
+                <div>
+                    <div class="brand-row" style="margin-bottom:10px;">
+                        <span class="brand-icon">NS</span>
+                        <span class="brand-title">NutriSync</span>
+                    </div>
+                    <p style="font-size:0.88rem;color:var(--text-subtle);line-height:1.65;max-width:380px;margin:0;">
+                        A knowledge-based dietary recommendation system built for adults aged 18+ using rule-based forward chaining and clinical safety checks.
+                    </p>
+                </div>
+
+                <div>
+                    <h4>Navigation</h4>
+                    <ul>
+                        <li><a href="#home">Home</a></li>
+                        <li><a href="#how-it-works">How It Works</a></li>
+                        <li><a href="#popular-diets">Popular Diets</a></li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h4>Account</h4>
+                    <ul>
+                        <li><a href="{{ url_for('main.auth', mode='login') }}">Sign In</a></li>
+                        <li><a href="{{ url_for('main.auth', mode='signup') }}">Create Account</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="disclaimer-footer">
+                <span><strong>Health Notice:</strong> {{ disclaimer }}</span>
+            </div>
+        </div>
+    </footer>
+</div>
+{% endblock %}

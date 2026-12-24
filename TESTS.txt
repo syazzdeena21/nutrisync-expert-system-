@@ -1,0 +1,23 @@
+Run python -m pytest -q from the folder containing run.py.
+Tests use Flask and a simulated Supabase client. No live account or database
+is required. JavaScript syntax checked with node --check app/static/js/app.js.
+Browser interaction and clinical suitability have not been verified.
+
+Updated three old expectations for normal-profile scaling, gain below
+target, and the 2000 kcal screenshot with fractional servings.
+Additional tests cover inclusive ranges, adjustment in both directions,
+medical limits, locked servings during swaps and infeasible combinations.
+
+Local replay with 61 exported rules and 612 foods marked active in memory.
+Age 21, female, 160 cm, 58 kg, Moderately Active, Balanced, no allergies.
+                          Loss         Gain        Maintain
+Final target              1536.7       2536.7      2036.7
+No condition              1525.0       2536.8      2040.0
+Hypertension              1536.2       2536.7      2036.5
+Diabetes                  1536.2       2536.7      2036.5
+Heart Disease             1536.4       incomplete  incomplete
+
+Heart Disease had a 46.4 g daily fat cap for this profile. No matching
+combination was found for the two higher targets. Other profiles, food
+availability and previous meal history can change results.
+The dump, account credentials and local .env are excluded.

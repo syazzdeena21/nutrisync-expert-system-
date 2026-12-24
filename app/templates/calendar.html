@@ -1,0 +1,955 @@
+{% extends "_shell.html" %}
+
+{% block title %}NutriSync — Progress &amp; Activity{% endblock %}
+
+{% block page_content %}
+{% set cur_steps = (latest_steps.step_count if latest_steps and latest_steps.step_count is not none else 0)|int %}
+{% set step_goal_raw = (latest_steps.step_goal if latest_steps and latest_steps.step_goal is not none else 8000)|int %}
+{% set step_goal = step_goal_raw if step_goal_raw > 0 else 8000 %}
+{% set step_pct = [100, ((cur_steps / step_goal) * 100)|round|int]|min if step_goal > 0 else 0 %}
+
+{% set total_meals = plan_slots|length %}
+{% set done_meals = (completed_count|default(0))|int %}
+{% set meal_pct = ((done_meals / total_meals) * 100)|round|int if total_meals > 0 else 0 %}
+
+{% set cur_w = (profile.current_weight_kg|float) if profile and profile.current_weight_kg is not none else none %}
+{% set start_w = (profile.starting_weight_kg|float) if profile and profile.starting_weight_kg is not none else none %}
+{% set target_w = (profile.target_weight_kg|float) if profile and profile.target_weight_kg is not none else cur_w %}
+{% set delta = ((cur_w - start_w)|round(1)) if (cur_w is not none and start_w is not none) else none %}
+
+{% set is_today = (today_iso is defined and selected_date == today_iso) %}
+{% set active_plan_date_iso = (active_plan.plan_date|string)[:10] if active_plan and active_plan.plan_date else '' %}
+{% set planned_cal = (planned_totals.calories|float) if planned_totals and planned_totals.calories is not none else none %}
+{% set plan_cal_target = (active_plan.daily_calorie_target|float) if active_plan and active_plan.daily_calorie_target is not none else none %}
+
+<style>
+  [data-illustrative-badge][hidden] {
+    display: none !important;
+  }
+
+  .pa-header-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .pa-meal-thumb-wrap {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .pa-meal-thumb-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: #92400e;
+    background: #fef3c7;
+    border: 1px solid #fcd34d;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
+  [data-meal-card] img.pa-meal-thumb[src$="meal_placeholder.svg"] {
+    object-fit: contain;
+    background: #f1f5f9;
+    padding: 3px;
+    border: 1px solid #e2e8f0;
+  }
+
+  .pa-meal-halal-tag {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.66rem;
+    font-weight: 600;
+    color: #047857;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    padding: 1px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .pa-checklist-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  .pa-cal-dow-row {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .pa-cal-today-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--emerald-mid, #059669);
+    display: inline-block;
+  }
+</style>
+
+<!-- Page Header Banner -->
+<header class="pa-page-header">
+    <div>
+        <h1 class="pa-page-title">Your Progress &amp; Activity</h1>
+        <p class="pa-page-subtitle">Every small step brings you closer to your goals.</p>
+    </div>
+    <div class="pa-header-meta">
+        {% if is_today %}
+        <span class="pill pill-emerald">Today</span>
+        {% elif today_iso is defined and today_iso %}
+        <a href="{{ url_for('main.calendar', date=today_iso) }}" class="btn btn-secondary btn-sm">Jump to Today</a>
+        {% endif %}
+        <div class="pa-date-chip font-mono tabular-nums" aria-label="Selected tracking date">
+            <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+            <span>{{ selected_date_label or selected_date }}</span>
+        </div>
+    </div>
+</header>
+
+<!-- 3 Compact Overview Metric Cards -->
+<section class="grid-3 pa-kpi-grid" aria-label="Progress Overview Metrics">
+    <!-- Metric 1: Current Weight -->
+    <article class="card pa-kpi-card">
+        <div class="pa-kpi-head">
+            <span class="pa-kpi-icon pa-kpi-icon-emerald" aria-hidden="true">
+                <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 3v18"></path>
+                    <path d="M5 7h14"></path>
+                    <path d="M3 13l2-6 2 6a2.5 2.5 0 0 1-4 0z"></path>
+                    <path d="M17 13l2-6 2 6a2.5 2.5 0 0 1-4 0z"></path>
+                </svg>
+            </span>
+            <span class="pa-kpi-label">Current Weight</span>
+        </div>
+        <div class="pa-kpi-value-row font-mono tabular-nums">
+            <strong id="kpi-weight-value" class="pa-kpi-value">{{ "%.1f"|format(cur_w) if cur_w is not none else '—' }}</strong>
+            <span class="pa-kpi-unit">kg</span>
+        </div>
+        <div class="pa-kpi-meta pa-kpi-meta-emerald font-mono tabular-nums">
+            Target: {{ "%.1f"|format(target_w) if target_w is not none else '—' }} kg
+            {% if delta is not none %}
+            <span id="weight-delta-pill" class="pill {% if delta <= 0 %}pill-emerald{% else %}pill-sky{% endif %}" style="margin-left:6px;">
+                {{ "%+.1f"|format(delta) }} kg
+            </span>
+            {% endif %}
+        </div>
+    </article>
+
+    <!-- Metric 2: Daily Steps -->
+    <article class="card pa-kpi-card">
+        <div class="pa-kpi-head">
+            <span class="pa-kpi-icon pa-kpi-icon-sky" aria-hidden="true">
+                <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"></path>
+                    <path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"></path>
+                </svg>
+            </span>
+            <span class="pa-kpi-label">Daily Steps</span>
+        </div>
+        <div class="pa-kpi-value-row font-mono tabular-nums">
+            <strong id="kpi-steps-value" class="pa-kpi-value">{{ "{:,}".format(cur_steps) }}</strong>
+            <span class="pa-kpi-unit">steps</span>
+        </div>
+        <div id="kpi-steps-meta" class="pa-kpi-meta pa-kpi-meta-sky font-mono tabular-nums">
+            {% if latest_steps and latest_steps.has_record %}
+                {{ step_pct }}% of {{ "{:,}".format(step_goal) }} goal
+            {% else %}
+                No steps logged for this date
+            {% endif %}
+        </div>
+    </article>
+
+    <!-- Metric 3: Meal Consistency -->
+    <article class="card pa-kpi-card">
+        <div class="pa-kpi-head">
+            <span class="pa-kpi-icon pa-kpi-icon-teal" aria-hidden="true">
+                <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path>
+                    <path d="M7 2v20"></path>
+                    <path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"></path>
+                </svg>
+            </span>
+            <span class="pa-kpi-label">Meal Consistency</span>
+        </div>
+        <div class="pa-kpi-value-row font-mono tabular-nums">
+            <strong id="kpi-meals-value" class="pa-kpi-value">{{ done_meals }}/{{ total_meals }}</strong>
+            <span class="pa-kpi-unit">meals</span>
+        </div>
+        <div id="kpi-meals-meta" class="pa-kpi-meta pa-kpi-meta-teal">
+            {% if total_meals > 0 %}
+                Completed on {{ selected_date[5:] }} ({{ meal_pct }}%)
+            {% else %}
+                No meal plan recorded
+            {% endif %}
+        </div>
+    </article>
+</section>
+
+<!-- Weight Journey Area Chart & Modal Trigger -->
+<section id="weight-journey" class="card" aria-label="Weight Progress Tracker"
+    data-weight-widget
+    data-starting-weight="{{ start_w if start_w is not none else '' }}"
+    data-current-weight="{{ cur_w if cur_w is not none else '' }}"
+    data-target-weight="{{ target_w if target_w is not none else '' }}">
+    <div class="pa-section-head">
+        <div>
+            <div class="card-eyebrow">Body Weight Progress</div>
+            <h2 class="card-title">Weight Journey</h2>
+            <p class="card-subtitle">Monitor your progress toward your {{ "%.1f"|format(target_w) ~ " kg " if target_w is not none else "" }}target weight.</p>
+        </div>
+        <div class="pa-weight-actions">
+            <span class="pa-weight-stat-chip font-mono tabular-nums">
+                Start <strong>{{ "%.1f"|format(start_w) if start_w is not none else '—' }} kg</strong>
+                &rarr; Current <strong id="weight-current-display" style="color:var(--emerald);">{{ "%.1f"|format(cur_w) if cur_w is not none else '—' }} kg</strong>
+            </span>
+            <button type="button" id="open-weight-modal-btn" class="btn btn-primary btn-sm" data-open-modal="weight-log-modal">
+                <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                <span>Log Weight</span>
+            </button>
+        </div>
+    </div>
+
+    <style>
+      #weight-journey{scroll-margin-top:88px}
+      .wj-head,.wj-nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+      .wj-head{justify-content:space-between;margin:16px 0 8px}
+      .wj-nav a.wj-return{color:var(--emerald);font-size:.8rem;font-weight:700}
+
+      .wj-frame{
+        position:relative;
+        overflow-x:auto;
+        background:linear-gradient(180deg,#f0fdfa 0%,#f8fafc 42%,#ffffff 100%);
+        border:1px solid #cceee6;
+        border-radius:16px;
+        padding:16px 14px 12px;
+        box-shadow:inset 0 1px 0 rgba(255,255,255,.8);
+      }
+      .wj-legend{
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        flex-wrap:wrap;
+        gap:8px;
+        font-size:0.75rem;
+        font-weight:600;
+        color:var(--text-muted);
+      }
+      .wj-legend-items{display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap}
+      .wj-legend-item{display:inline-flex;align-items:center;gap:5px}
+      .wj-swatch-line{width:14px;height:3px;border-radius:99px;background:linear-gradient(90deg,#10b981,#0d9488,#0284c7)}
+      .wj-swatch-goal{width:14px;height:0;border-top:2px dashed #0284c7}
+
+      .wj-plot{
+        position:relative;
+        height:186px;
+        margin:24px 0 10px 46px;
+        color:#64748b;
+        font:12px var(--font-mono, monospace);
+      }
+      .wj-rule{position:absolute;width:100%;border-top:1px dashed #d5e6e4}
+      .wj-rule span{position:absolute;right:calc(100% + 8px);transform:translateY(-50%);font-size:11px;color:#64748b}
+      .wj-rule.is-goal{border-top:2px dashed #0284c7;z-index:1}
+      .wj-rule.is-goal span{
+        color:#0369a1;
+        background:#e0f2fe;
+        padding:1px 5px;
+        border-radius:6px;
+        font-weight:700;
+      }
+
+      .wj-plot svg{position:absolute;width:100%;height:100%;inset:0;overflow:visible;pointer-events:none}
+
+      /* Vertical hover guide */
+      .wj-guide{
+        position:absolute;
+        top:0;
+        bottom:0;
+        width:2px;
+        background:linear-gradient(180deg,rgba(13,148,136,0.12),rgba(13,148,136,0.45));
+        transform:translateX(-50%);
+        pointer-events:none;
+        opacity:0;
+        transition:opacity .15s ease, left .15s ease;
+        z-index:2;
+      }
+      .wj-guide.is-visible{opacity:1}
+
+      /* Interactive data points */
+      .wj-dot{
+        position:absolute;
+        width:12px;
+        height:12px;
+        padding:0;
+        border-radius:50%;
+        background:#0d9488;
+        border:2.5px solid #ffffff;
+        box-shadow:0 0 0 2px rgba(13,148,136,.35), 0 2px 6px rgba(6,78,59,.2);
+        transform:translate(-50%,-50%);
+        cursor:pointer;
+        z-index:4;
+        transition:transform .16s ease, box-shadow .16s ease, background-color .16s ease;
+      }
+      .wj-dot.is-latest{background:#0284c7;box-shadow:0 0 0 2px rgba(2,132,199,.38), 0 2px 6px rgba(2,132,199,.25)}
+      .wj-dot.is-active,
+      .wj-dot:hover,
+      .wj-dot:focus-visible{
+        outline:none;
+        transform:translate(-50%,-50%) scale(1.38);
+        background:#059669;
+        box-shadow:0 0 0 5px rgba(16,185,129,.22), 0 4px 10px rgba(6,78,59,.28);
+      }
+
+      /* Floating tooltip */
+      .wj-tooltip{
+        position:absolute;
+        z-index:10;
+        min-width:136px;
+        padding:8px 11px;
+        border-radius:11px;
+        background:rgba(15,23,42,.95);
+        color:#f8fafc;
+        border:1px solid rgba(153,246,228,.28);
+        box-shadow:0 10px 24px rgba(15,23,42,.22);
+        transform:translate(-50%, calc(-100% - 14px));
+        pointer-events:none;
+        opacity:0;
+        transition:opacity .15s ease, transform .15s ease;
+        text-align:left;
+        font-family:var(--font-sans, sans-serif);
+      }
+      .wj-tooltip.is-visible{opacity:1;transform:translate(-50%, calc(-100% - 18px))}
+      .wj-tooltip::after{
+        content:"";
+        position:absolute;
+        left:50%;
+        bottom:-5px;
+        width:9px;
+        height:9px;
+        background:rgba(15,23,42,.95);
+        border-right:1px solid rgba(153,246,228,.22);
+        border-bottom:1px solid rgba(153,246,228,.22);
+        transform:translateX(-50%) rotate(45deg);
+      }
+      .wj-tt-date{font-size:0.68rem;font-weight:600;color:#94a3b8;margin-bottom:2px}
+      .wj-tt-val{font-family:var(--font-mono, monospace);font-size:0.96rem;font-weight:800;color:#5eead4;line-height:1.2}
+      .wj-tt-delta{font-family:var(--font-mono, monospace);font-size:0.68rem;font-weight:700;margin-top:3px;color:#cbd5e1}
+      .wj-tt-delta.is-down{color:#34d399}
+      .wj-tt-delta.is-up{color:#38bdf8}
+
+      /* Invisible full-height hover columns for easy pointer targeting */
+      .wj-hit-grid{
+        position:absolute;
+        inset:0;
+        display:grid;
+        grid-template-columns:repeat(7,1fr);
+        z-index:3;
+      }
+      .wj-hit-col{cursor:pointer}
+
+      .wj-grid{display:grid;grid-template-columns:repeat(7,1fr);margin-left:46px;text-align:center;gap:4px}
+      .wj-day{
+        padding:7px 2px;
+        border-radius:10px;
+        font-size:12px;
+        color:var(--text-muted);
+        border:1px solid transparent;
+        cursor:pointer;
+        transition:background-color .15s ease, border-color .15s ease, transform .15s ease;
+      }
+      .wj-day b,.wj-day strong{display:block;color:var(--text);margin-top:3px}
+      .wj-day strong{color:var(--emerald-mid, #047857);font:700 13px var(--font-mono, monospace);margin-top:7px}
+      .wj-day.wj-today{background:linear-gradient(180deg,#d1fae5,#ecfdf5);border-color:#a7f3d0}
+      .wj-day.is-hovered{background:#e0f2fe;border-color:#7dd3fc;transform:translateY(-1px)}
+      .wj-day.is-hovered strong{color:#0369a1}
+
+      .wj-empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:14px}
+      .wj-empty span{background:white;padding:8px 14px;border-radius:10px;border:1px dashed var(--border)}
+      @media(max-width:600px){
+        .wj-frame{padding:10px 6px}
+        .wj-day,.wj-day strong,.wj-plot{font-size:10px}
+        .wj-plot,.wj-grid{margin-left:38px}
+        .wj-plot{height:142px}
+      }
+    </style>
+
+    <div id="weight-logs-container">
+    {% set ww = weight_week %}
+    {% set vals = ww.readings %}
+    {% set activity_date = selected_date if request.args.get('date') else none %}
+    <div class="wj-head">
+      <div class="wj-nav">
+        <nav class="pa-week-nav font-mono" aria-label="Weight history">
+          {% if ww.prev %}<a class="pa-week-nav-btn" href="{{ url_for('main.calendar', date=activity_date, weight_end=ww.prev, _anchor='weight-journey') }}" aria-label="Previous weight week">&lsaquo;</a>{% endif %}
+          <span class="pa-week-range">{{ ww.label }}</span>
+          {% if ww.next %}<a class="pa-week-nav-btn" href="{{ url_for('main.calendar', date=activity_date, weight_end=ww.next, _anchor='weight-journey') }}" aria-label="Next weight week">&rsaquo;</a>
+          {% else %}<span class="pa-week-nav-btn is-disabled" aria-disabled="true">&rsaquo;</span>{% endif %}
+        </nav>
+        {% if ww.next %}<a class="wj-return" href="{{ url_for('main.calendar', date=activity_date, weight_end=today_iso, _anchor='weight-journey') }}">This week</a>{% endif %}
+      </div>
+      <span class="pa-chart-caption">{{ vals|length }}/7 days logged{% if vals|length > 1 %} · First to last: {{ "%+.1f"|format(vals[-1]-vals[0]) }} kg{% endif %}</span>
+    </div>
+
+    <div class="wj-frame" data-wj-interactive data-target-weight="{{ target_w if target_w is not none else '' }}">
+      <div class="wj-legend">
+        <div class="wj-legend-items">
+          <span class="wj-legend-item"><i class="wj-swatch-line"></i> Weight (kg)</span>
+          {% if target_w is not none %}
+          <span class="wj-legend-item"><i class="wj-swatch-goal"></i> Goal {{ "%.1f"|format(target_w) }} kg</span>
+          {% endif %}
+        </div>
+        <span>Hover or tap any day for details</span>
+      </div>
+
+      <div class="wj-plot" id="wj-plot-area">
+        {% if vals %}
+          {% set mid = ((vals|max) + (vals|min))/2 %}
+          {% set radius = [1.0, ((vals|max)-(vals|min))/2 + 0.4]|max %}
+          {% set top = mid + radius %}
+          {% for i in range(5) %}<div class="wj-rule" style="top:{{ i*25 }}%"><span>{{ "%.1f"|format(top - i*radius/2) }}</span></div>{% endfor %}
+          {% if target_w is not none and mid-radius <= target_w <= top %}
+            <div class="wj-rule is-goal" style="top:{{ (top-target_w)*50/radius }}%"><span>Goal</span></div>
+          {% endif %}
+
+          <div class="wj-guide" id="wj-hover-guide"></div>
+          <div class="wj-tooltip" id="wj-tooltip" role="tooltip" aria-hidden="true">
+            <div class="wj-tt-date" id="wj-tt-date"></div>
+            <div class="wj-tt-val" id="wj-tt-val"></div>
+            <div class="wj-tt-delta" id="wj-tt-delta"></div>
+          </div>
+
+          {% set ns = namespace(line_pts=[], area_start=none, area_end=none, last_idx=-1) %}
+          {% for d in ww.days %}
+            {% if d.kg is not none %}
+              {% set px = loop.index0*100+50 %}
+              {% set py = (top-d.kg)*50/radius %}
+              {% set ns.line_pts = ns.line_pts + [(px|string ~ ',' ~ ('%.2f'|format(py)))] %}
+              {% if ns.area_start is none %}{% set ns.area_start = px %}{% endif %}
+              {% set ns.area_end = px %}
+              {% set ns.last_idx = loop.index0 %}
+            {% endif %}
+          {% endfor %}
+
+          <svg viewBox="0 0 700 100" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="wjAreaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.30"></stop>
+                <stop offset="65%" stop-color="#38bdf8" stop-opacity="0.10"></stop>
+                <stop offset="100%" stop-color="#ffffff" stop-opacity="0.0"></stop>
+              </linearGradient>
+              <linearGradient id="wjLineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#10b981"></stop>
+                <stop offset="50%" stop-color="#0d9488"></stop>
+                <stop offset="100%" stop-color="#0284c7"></stop>
+              </linearGradient>
+            </defs>
+            {% if ns.line_pts|length > 1 %}
+              <polygon
+                points="{{ ns.area_start }},100 {{ ns.line_pts|join(' ') }} {{ ns.area_end }},100"
+                fill="url(#wjAreaGrad)">
+              </polygon>
+              <polyline
+                points="{{ ns.line_pts|join(' ') }}"
+                fill="none"
+                stroke="url(#wjLineGrad)"
+                stroke-width="3.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                vector-effect="non-scaling-stroke">
+              </polyline>
+            {% endif %}
+          </svg>
+
+          <div class="wj-hit-grid" aria-hidden="true">
+            {% for d in ww.days %}
+            <div class="wj-hit-col" data-wj-idx="{{ loop.index0 }}"></div>
+            {% endfor %}
+          </div>
+
+          {% for d in ww.days %}{% if d.kg is not none %}
+          <button
+            type="button"
+            class="wj-dot{% if loop.index0 == ns.last_idx %} is-latest{% endif %}"
+            data-wj-idx="{{ loop.index0 }}"
+            data-wj-date="{{ d.label }} {{ d.number }} ({{ d.date }})"
+            data-wj-kg="{{ '%.1f'|format(d.kg) }}"
+            data-wj-left="{{ '%.2f'|format((loop.index0+0.5)*100/7) }}"
+            data-wj-top="{{ '%.2f'|format((top-d.kg)*50/radius) }}"
+            aria-label="{{ d.date }}: {{ '%.1f'|format(d.kg) }} kg"
+            style="left:{{ (loop.index0+0.5)*100/7 }}%;top:{{ (top-d.kg)*50/radius }}%">
+          </button>
+          {% endif %}{% endfor %}
+        {% else %}
+          <div class="wj-empty"><span>No weight check-ins this week.</span></div>
+        {% endif %}
+      </div>
+
+      <div class="wj-grid">
+        {% for d in ww.days %}
+          <div class="wj-day{% if d.date == today_iso %} wj-today{% endif %}" data-weight-date="{{ d.date }}" data-wj-idx="{{ loop.index0 }}">
+            {{ d.label }}<b>{{ d.number }}</b><strong>{{ '%.1f'|format(d.kg) if d.kg is not none else '—' }}</strong>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+    </div>
+</section>
+
+<!-- 7-Day Consecutive Consistency Calendar -->
+<section class="card" aria-label="7-Day Meal and Step Calendar">
+    <div class="pa-section-head" style="margin-bottom:16px;">
+        <div>
+            <div class="card-eyebrow">Weekly Activity</div>
+            <h2 class="card-title">Consistency Calendar</h2>
+            <p class="card-subtitle">Daily meal completion and recorded steps across 7 consecutive days</p>
+        </div>
+        <div class="pa-week-nav font-mono tabular-nums">
+            <a href="{{ url_for('main.calendar', date=prev_week_date) }}" class="pa-week-nav-btn" aria-label="Previous 7 days">&lsaquo;</a>
+            <span class="pa-week-range">{{ week_range_label }}</span>
+            {% if can_next_week %}
+            <a href="{{ url_for('main.calendar', date=next_week_date) }}" class="pa-week-nav-btn" aria-label="Next 7 days">&rsaquo;</a>
+            {% else %}
+            <span class="pa-week-nav-btn is-disabled" aria-disabled="true">&rsaquo;</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="grid-7 pa-cal-strip">
+        {% for day in calendar_days %}
+        {% set is_selected = (day.date == selected_date) %}
+        {% set is_day_today = (today_iso is defined and day.date == today_iso) %}
+        {% set ring_circ = 100.53 %}
+        {% set ring_offset = ring_circ - ((day.adherence_pct / 100.0) * ring_circ) if day.has_plan else ring_circ %}
+        <a href="{{ url_for('main.calendar', date=day.date) }}"
+            data-cal-day="{{ day.date }}"
+            title="{{ day.date }}{% if is_day_today %} (Today){% endif %}"
+            class="pa-cal-card {% if is_selected %}is-active{% endif %} {% if is_day_today %}is-today{% endif %} {% if not day.has_plan and not day.has_steps %}is-missing{% endif %}">
+            <span class="pa-cal-dow-row">
+                <span class="pa-cal-dow">{{ day.weekday_short }}</span>
+                {% if is_day_today %}
+                <span class="pa-cal-today-dot" aria-label="Today"></span>
+                {% endif %}
+            </span>
+            <strong class="pa-cal-dom font-mono tabular-nums">{{ day.day_num }}</strong>
+
+            <!-- Circular Meal Completion Indicator -->
+            <div class="pa-cal-ring-wrap" title="{% if day.has_plan %}{{ day.done_items }}/{{ day.total_items }} meals ({{ day.adherence_pct }}%){% else %}No meal plan logged{% endif %}">
+                <svg class="pa-cal-ring-svg" viewBox="0 0 40 40" aria-hidden="true">
+                    <circle class="pa-cal-ring-bg" cx="20" cy="20" r="16"></circle>
+                    {% if day.has_plan and day.adherence_pct > 0 %}
+                    <circle class="pa-cal-ring-fill" cx="20" cy="20" r="16"
+                            stroke-dasharray="{{ '%.2f'|format(ring_circ) }}"
+                            stroke-dashoffset="{{ '%.2f'|format(ring_offset) }}"></circle>
+                    {% endif %}
+                </svg>
+                <span class="pa-cal-ring-label font-mono tabular-nums" data-cal-plan-pct>
+                    {% if day.has_plan %}{{ day.adherence_pct }}%{% else %}&mdash;{% endif %}
+                </span>
+            </div>
+
+            <!-- Recorded Steps vs Missing Record -->
+            <div class="pa-cal-steps font-mono tabular-nums" data-cal-steps>
+                {% if day.has_steps %}
+                    {{ "{:,}".format(day.step_count) }}
+                {% else %}
+                    <span class="pa-missing-dash" title="No step record">No log</span>
+                {% endif %}
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+</section>
+
+<!-- Bottom Split: Daily Meal Checklist (Left) & Daily Step Count Gauge (Right) -->
+<div class="grid-12">
+    <!-- Left Card: Daily Meal Checklist with Verified Food Images & Progress Bar -->
+    <section class="card col-span-7" aria-label="Meal Plan Completion History">
+        <div class="pa-section-head" style="padding-bottom:14px;border-bottom:1px solid var(--border);">
+            <div>
+                <div class="card-eyebrow">Daily Nutrition &middot; {{ selected_date }}</div>
+                <h2 class="card-title">Meal Checklist</h2>
+            </div>
+            <div class="pa-checklist-actions">
+                {% if planned_cal is not none and plan_cal_target is not none and total_meals > 0 %}
+                <span class="pill pill-emerald font-mono tabular-nums">
+                    {{ "%.0f"|format(planned_cal) }} / {{ "%.0f"|format(plan_cal_target) }} kcal
+                </span>
+                {% endif %}
+                <a href="{{ url_for('main.meal_plan') }}" class="pa-link-teal">
+                    {% if is_today %}View / Swap Meals &rarr;{% else %}Today's Meal Plan &rarr;{% endif %}
+                </a>
+            </div>
+        </div>
+
+        <!-- Meal Completion Progress Bar -->
+        <div class="pa-meal-progress-box">
+            <div class="pa-meal-progress-head">
+                <span id="meal-progress-summary" class="pa-meal-progress-text font-mono tabular-nums">
+                    {{ done_meals }} of {{ total_meals }} meals completed
+                </span>
+                <span id="meal-progress-pct" class="pill pill-emerald font-mono tabular-nums">{{ meal_pct }}%</span>
+            </div>
+            <div class="progress-track" style="height:8px;">
+                <div id="meal-progress-fill" class="progress-fill" data-progress-pct="{{ meal_pct }}" style="background:var(--emerald-mid);"></div>
+            </div>
+        </div>
+
+        {% if plan_slots %}
+        <ul id="meal-checklist-list" class="pa-meal-list" data-active-plan-date="{{ active_plan_date_iso if active_plan_date_iso else selected_date }}">
+            {% for slot in plan_slots %}
+            {% set completed_date_str = slot.completed_at|meal_time_myt if slot.is_completed and slot.completed_at else '' %}
+            <li
+                class="pa-meal-item {% if slot.is_completed %}is-completed{% endif %}"
+                data-meal-row="{{ slot.meal_item_id if slot.meal_item_id is not none else '' }}"
+                data-meal-card="{{ slot.meal_item_id if slot.meal_item_id is not none else '' }}"
+                data-slot-key="{{ slot.slot_key }}"
+                data-meal-item-id="{{ slot.meal_item_id if slot.meal_item_id is not none else '' }}"
+            >
+                <div class="pa-meal-left">
+                    {% if slot.food %}
+                    {% set food_img_url = slot.food.resolved_image_url if slot.food.resolved_image_url else '/static/images/meal_placeholder.svg' %}
+                    {% set food_is_illustrative = (slot.food.is_illustrative_image if slot.food.is_illustrative_image is defined else (not slot.food.resolved_image_url)) %}
+                    <div class="pa-meal-thumb-wrap">
+                        <img
+                            src="{{ food_img_url }}"
+                            alt="{{ slot.food.food_name }}"
+                            class="pa-meal-thumb"
+                            loading="lazy"
+                            data-meal-img
+                            data-fallback-src="/static/images/meal_placeholder.svg"
+                            {% if food_is_illustrative %}data-illustrative="true"{% endif %}
+                        >
+                        <span
+                            class="pa-meal-thumb-badge"
+                            data-illustrative-badge
+                            {% if not food_is_illustrative %}hidden{% endif %}
+                        >Illustrative</span>
+                    </div>
+                    {% else %}
+                    <div class="pa-meal-thumb-wrap">
+                        <img
+                            src="/static/images/meal_placeholder.svg"
+                            alt="No suitable meal photo available"
+                            class="pa-meal-thumb pa-meal-thumb-placeholder"
+                            loading="lazy"
+                            data-meal-img
+                            data-fallback-src="/static/images/meal_placeholder.svg"
+                        >
+                        <span class="pa-meal-thumb-badge" data-illustrative-badge hidden>Illustrative</span>
+                    </div>
+                    {% endif %}
+
+                    <div class="pa-meal-details">
+                        <div class="pa-meal-slot-row">
+                            <span class="pa-meal-slot-tag">{{ slot.meal_type }}</span>
+                            <span class="font-mono tabular-nums" style="font-size:0.74rem;color:var(--text-muted);">{{ slot.share_pct }}% split</span>
+                            {% if slot.food and slot.food.halal_status %}
+                            <span class="pa-meal-halal-tag">{{ slot.food.halal_status }}</span>
+                            {% endif %}
+                            <span data-meal-logged-date style="font-size:0.73rem;color:var(--emerald-mid);font-weight:600;">
+                                {% if completed_date_str %}&middot; Logged {{ completed_date_str }}{% endif %}
+                            </span>
+                        </div>
+                        <div class="pa-meal-name" data-meal-name>
+                            {{ slot.food.food_name if slot.food else (slot.fallback_message or 'No suitable meal found, please consult a dietitian') }}
+                        </div>
+                        <div class="pa-meal-macros font-mono tabular-nums">
+                            {% if slot.food %}
+                            {% if slot.food.portion_label %}<span data-portion-label>{{ slot.food.portion_label }}</span>{% endif %}
+                            <span data-meal-kcal>{{ "%.0f"|format(slot.food.calories_kcal|float) if slot.food.calories_kcal is not none else '—' }} kcal</span>
+                            <span>
+                                &middot; C {{ "%.1f"|format(slot.food.carbohydrates_g|float) if slot.food.carbohydrates_g is not none else '—' }}g
+                                &middot; P {{ "%.1f"|format(slot.food.protein_g|float) if slot.food.protein_g is not none else '—' }}g
+                                &middot; F {{ "%.1f"|format(slot.food.fat_g|float) if slot.food.fat_g is not none else '—' }}g
+                            </span>
+                            {% else %}
+                            <span>No nutritional entry</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                {% if slot.food and slot.meal_item_id is not none %}
+                <form action="{{ url_for('main.toggle_meal_item', meal_item_id=slot.meal_item_id) }}" method="post" data-async-meal-toggle data-meal-item-id="{{ slot.meal_item_id }}" class="pa-meal-toggle-form">
+                    <input type="hidden" name="is_completed" value="{{ 'true' if slot.is_completed else 'false' }}">
+                    <input type="hidden" name="return_to" value="calendar">
+                    <button type="submit"
+                        aria-pressed="{{ 'true' if slot.is_completed else 'false' }}"
+                        aria-label="Mark {{ slot.meal_type }} as {{ 'incomplete' if slot.is_completed else 'completed' }}"
+                        class="pa-meal-check-btn {% if slot.is_completed %}is-checked{% endif %}">
+                        <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" aria-hidden="true">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                    </button>
+                </form>
+                {% else %}
+                <span class="pa-meal-check-btn" style="opacity:0.4;cursor:not-allowed;" aria-disabled="true" title="No meal assigned">&mdash;</span>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <div class="pa-empty-box" style="margin-top:14px;">
+            <p style="margin:0;font-size:0.86rem;color:var(--text-muted);">
+                {% if is_today %}
+                    No meal plan has been generated for today yet.
+                {% else %}
+                    No meal plan was recorded for <strong>{{ selected_date }}</strong>.
+                {% endif %}
+            </p>
+            {% if is_today %}
+            <a href="{{ url_for('main.dashboard') }}" class="btn btn-primary btn-sm" style="margin-top:10px;">Open Dashboard to Sync</a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </section>
+
+    <!-- Right Card: Circular Activity Gauge & 7-Day Step History Bar Chart -->
+    {% set gauge_circ = 376.99 %}
+    {% set gauge_offset = gauge_circ - ((step_pct / 100.0) * gauge_circ) %}
+    <section class="card col-span-5" aria-label="Daily Step Count Tracker"
+        data-steps-widget
+        data-step-count="{{ cur_steps }}"
+        data-step-goal="{{ step_goal }}"
+        data-selected-date="{{ selected_date }}">
+
+        <div class="pa-section-head" style="padding-bottom:14px;border-bottom:1px solid var(--border);">
+            <div>
+                <div class="card-eyebrow">Movement &amp; Walking</div>
+                <h2 class="card-title">Daily Step Count</h2>
+            </div>
+            <span id="steps-record-badge" class="pill {% if latest_steps and latest_steps.has_record %}pill-sky{% else %}pill-slate{% endif %}">
+                {% if latest_steps and latest_steps.has_record %}Recorded{% else %}No Record{% endif %}
+            </span>
+        </div>
+
+        <!-- Circular Activity Gauge -->
+        <div class="pa-gauge-wrap">
+            <svg class="pa-gauge-svg" viewBox="0 0 160 160" role="img" aria-label="Daily step progress gauge">
+                <defs>
+                    <linearGradient id="nsStepGaugeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#0284C7"></stop>
+                        <stop offset="100%" stop-color="#0D9488"></stop>
+                    </linearGradient>
+                </defs>
+                <circle class="pa-gauge-track" cx="80" cy="80" r="60"></circle>
+                <circle id="steps-gauge-arc" class="pa-gauge-fill" cx="80" cy="80" r="60"
+                        stroke="url(#nsStepGaugeGrad)"
+                        stroke-dasharray="{{ '%.2f'|format(gauge_circ) }}"
+                        stroke-dashoffset="{{ '%.2f'|format(gauge_offset) }}"></circle>
+            </svg>
+            <div class="pa-gauge-center font-mono tabular-nums">
+                <svg class="pa-gauge-foot-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"></path>
+                    <path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"></path>
+                </svg>
+                <strong id="steps-current-display" class="pa-gauge-value">{{ "{:,}".format(cur_steps) }}</strong>
+                <span id="steps-goal-display" class="pa-gauge-sub">of {{ "{:,}".format(step_goal) }} steps</span>
+                <span id="steps-pct-display" class="pa-gauge-pct">{{ step_pct }}% Complete</span>
+            </div>
+        </div>
+
+        <!-- Quick Add & Log Steps Controls -->
+        <div class="pa-step-actions-row">
+            <form action="{{ url_for('main.steps_add') }}" method="post" data-async-steps-add style="flex:1;">
+                <input type="hidden" name="log_date" value="{{ selected_date }}">
+                <input id="steps-add-current-input" type="hidden" name="current_steps" value="{{ cur_steps }}">
+                <button type="submit" class="btn btn-sky-soft btn-sm" style="width:100%;height:38px;">+1,000 Steps</button>
+            </form>
+            <button type="button" id="toggle-steps-drawer-btn" class="btn btn-primary btn-sm" style="flex:1;height:38px;" aria-expanded="false" aria-controls="steps-manual-drawer">
+                Log Steps
+            </button>
+        </div>
+
+        <form id="steps-manual-drawer" action="{{ url_for('main.steps_log') }}" method="post" data-async-steps-log class="pa-steps-drawer hidden">
+            <input type="hidden" name="log_date" value="{{ selected_date }}">
+            <div style="flex:1;">
+                <label for="daily-steps-input" class="field-label" style="font-size:0.75rem;margin-bottom:4px;">Total Steps for {{ selected_date }}</label>
+                <input id="daily-steps-input" name="step_count" type="number" min="0" step="1"
+                    value="{{ cur_steps }}" class="field-input font-mono tabular-nums" style="min-height:38px;padding:6px 10px;">
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm" style="height:38px;">Save</button>
+        </form>
+
+        <!-- 7-Day Step History Bar Chart -->
+        <div class="pa-step-history-box">
+            <div class="pa-step-history-head">
+                <span style="font-size:0.8rem;font-weight:700;color:var(--text);">7-Day Step History</span>
+                <span class="pa-step-legend">
+                    <span><i class="pa-dot-sky"></i> Logged</span>
+                    <span><i class="pa-dot-empty"></i> No Record</span>
+                </span>
+            </div>
+
+            <div id="steps-bars-container" class="pa-bars-grid">
+                {% for day in calendar_days %}
+                {% set s_goal = (day.step_goal|int) if day.step_goal and (day.step_goal|int) > 0 else 8000 %}
+                {% set s_count = (day.step_count|int) if day.has_steps and day.step_count is not none else 0 %}
+                {% set raw_pct = ((s_count / s_goal) * 100)|round|int if day.has_steps else 0 %}
+                {% set bar_pct = [100, [8, raw_pct]|max]|min if (day.has_steps and s_count > 0) else (4 if day.has_steps else 0) %}
+                <div data-step-bar-date="{{ day.date }}" class="pa-bar-col {% if day.date == selected_date %}is-selected{% endif %}" title="{{ day.date }}">
+                    <span class="pa-bar-val font-mono tabular-nums">
+                        {% if day.has_steps %}{{ "{:,}".format(s_count) if s_count < 1000 else ("%.1fk"|format(s_count / 1000.0)) }}{% else %}&mdash;{% endif %}
+                    </span>
+                    <div class="pa-bar-track" title="{% if day.has_steps %}{{ day.date }}: {{ '{:,}'.format(s_count) }} steps{% else %}{{ day.date }}: No step record{% endif %}">
+                        <div class="step-bar-rect pa-bar-fill {% if not day.has_steps %}is-missing{% elif s_count == 0 %}is-zero{% endif %}"
+                             data-bar-height="{{ bar_pct }}"></div>
+                    </div>
+                    <span class="pa-bar-dow font-mono">{{ day.weekday_initial }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+</div>
+
+<!-- Log Weight Modal -->
+<div id="weight-log-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="weight-modal-title">
+    <div class="modal-card" style="max-width:440px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px;">
+            <div>
+                <div class="card-eyebrow">Body Weight Check-In</div>
+                <h3 id="weight-modal-title" class="card-title" style="margin-top:2px;">Log Today's Weight{% if today_iso is defined and today_iso %} ({{ today_iso }}){% endif %}</h3>
+                <p class="card-subtitle">Updates your current weight, trajectory chart, and daily nutrition targets.</p>
+            </div>
+            <button type="button" class="icon-btn" data-close-modal aria-label="Close modal">&times;</button>
+        </div>
+
+        <form action="{{ url_for('main.weight_log') }}" method="post" data-async-weight-log>
+            <div style="margin-bottom:16px;">
+                <label for="log-weight-input" class="field-label">Weight (kg)</label>
+                <input id="log-weight-input" name="weight_kg" type="number" step="0.1" min="30" max="300" required
+                    value="{{ '%.1f'|format(cur_w) if cur_w is not none else '' }}"
+                    class="field-input font-mono tabular-nums" style="font-size:1.1rem;font-weight:700;">
+                <p style="margin:6px 0 0;font-size:0.78rem;color:var(--text-muted);">
+                    Saves directly to your Supabase weight log and recalculates your daily calorie plan.
+                </p>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;gap:10px;">
+                <button type="button" class="btn btn-secondary btn-sm" data-close-modal>Cancel</button>
+                <button type="submit" class="btn btn-primary btn-sm">Save Weight</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+  document.querySelectorAll(".progress-fill[data-progress-pct]").forEach(function (el) {
+    el.style.width = el.getAttribute("data-progress-pct") + "%";
+  });
+  document.querySelectorAll(".step-bar-rect[data-bar-height]").forEach(function (el) {
+    el.style.height = el.getAttribute("data-bar-height") + "%";
+  });
+
+  (function initWeightChartInteraction() {
+    var frame = document.querySelector("[data-wj-interactive]");
+    if (!frame) return;
+
+    var dots = Array.prototype.slice.call(frame.querySelectorAll(".wj-dot"));
+    if (!dots.length) return;
+
+    var tooltip = document.getElementById("wj-tooltip");
+    var guide = document.getElementById("wj-hover-guide");
+    var ttDate = document.getElementById("wj-tt-date");
+    var ttVal = document.getElementById("wj-tt-val");
+    var ttDelta = document.getElementById("wj-tt-delta");
+    var targetRaw = parseFloat(frame.getAttribute("data-target-weight"));
+    var hasTarget = !isNaN(targetRaw);
+
+    var dotByIdx = {};
+    var prevKg = null;
+    dots.forEach(function (dot) {
+      var kg = parseFloat(dot.getAttribute("data-wj-kg"));
+      var idx = dot.getAttribute("data-wj-idx");
+      dot.setAttribute("data-wj-diff", prevKg === null ? "" : (kg - prevKg).toFixed(1));
+      dotByIdx[idx] = dot;
+      prevKg = kg;
+    });
+
+    function clearHighlight() {
+      dots.forEach(function (d) { d.classList.remove("is-active"); });
+      frame.querySelectorAll(".wj-day").forEach(function (el) { el.classList.remove("is-hovered"); });
+      if (tooltip) {
+        tooltip.classList.remove("is-visible");
+        tooltip.setAttribute("aria-hidden", "true");
+      }
+      if (guide) guide.classList.remove("is-visible");
+    }
+
+    function showForIdx(idx) {
+      var dot = dotByIdx[String(idx)];
+      if (!dot) { clearHighlight(); return; }
+
+      clearHighlight();
+      dot.classList.add("is-active");
+      var dayCard = frame.querySelector('.wj-day[data-wj-idx="' + idx + '"]');
+      if (dayCard) dayCard.classList.add("is-hovered");
+
+      var left = dot.getAttribute("data-wj-left") + "%";
+      var top = dot.getAttribute("data-wj-top") + "%";
+      var kg = parseFloat(dot.getAttribute("data-wj-kg"));
+      var diffRaw = dot.getAttribute("data-wj-diff");
+
+      if (guide) {
+        guide.style.left = left;
+        guide.classList.add("is-visible");
+      }
+      if (tooltip) {
+        ttDate.textContent = dot.getAttribute("data-wj-date");
+        ttVal.textContent = kg.toFixed(1) + " kg";
+
+        var metaParts = [];
+        ttDelta.className = "wj-tt-delta";
+        if (diffRaw !== "") {
+          var diff = parseFloat(diffRaw);
+          var sign = diff > 0 ? "+" : "";
+          metaParts.push(sign + diff.toFixed(1) + " kg vs prev");
+          if (diff < 0) ttDelta.classList.add("is-down");
+          else if (diff > 0) ttDelta.classList.add("is-up");
+        } else if (hasTarget) {
+          var rem = kg - targetRaw;
+          metaParts.push((rem > 0 ? "+" : "") + rem.toFixed(1) + " kg vs goal");
+        }
+        ttDelta.textContent = metaParts.join(" · ");
+
+        tooltip.style.left = left;
+        tooltip.style.top = top;
+        tooltip.classList.add("is-visible");
+        tooltip.setAttribute("aria-hidden", "false");
+      }
+    }
+
+    frame.querySelectorAll("[data-wj-idx]").forEach(function (el) {
+      var idx = el.getAttribute("data-wj-idx");
+      el.addEventListener("mouseenter", function () { showForIdx(idx); });
+      el.addEventListener("focus", function () { showForIdx(idx); });
+      el.addEventListener("click", function () { showForIdx(idx); });
+    });
+
+    frame.addEventListener("mouseleave", clearHighlight);
+  })();
+</script>
+{% endblock %}
